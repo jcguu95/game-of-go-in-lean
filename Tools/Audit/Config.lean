@@ -1,0 +1,128 @@
+import Tools.Audit.Hash
+import Lean.Data.Json.Parser
+import Lean.Data.Json.Printer
+import Lean.Data.Json.FromToJson
+
+namespace GoFormal.Audit
+open Lean System
+
+def asIO {α : Type} : Except String α → IO α
+  | .ok value => pure value
+  | .error message => throw (IO.userError message)
+
+def ensure (condition : Bool) (message : String) : IO Unit :=
+  unless condition do throw (IO.userError message)
+
+def jsonFile (path : FilePath) : IO Json := do
+  asIO (Json.parse (← IO.FS.readFile path))
+
+def atomicJson (path : FilePath) (value : Json) : IO Unit := do
+  let temporary := FilePath.mk (path.toString ++ s!".tmp.{← IO.monoNanosNow}")
+  IO.FS.writeFile temporary (value.pretty ++ "\n")
+  IO.FS.rename temporary path
+
+def identity (path : FilePath) : IO Json := do
+  let info ← path.metadata
+  return Json.mkObj [("bytes", toJson info.byteSize.toNat), ("sha256", toJson (← Hash.file path))]
+
+structure Options where
+  repo : FilePath := "."
+  work : FilePath := ".audit"
+  mode : String := "full"
+  jobs : Nat := 1
+  memoryGiB : Nat := 256
+  diskGiB : Nat := 500
+  hours : Nat := 168
+  searchNodes : Nat := 2000000000
+  exportNodes : Nat := 2000000000
+  native : Bool := true
+  size : Nat := 5
+  targetModule : String := "FiveByFiveDraw"
+  targetTheorem : String := "GoFormal.FiveByFive.draw"
+  deriving Repr
+
+def Options.moduleName (options : Options) : String := options.targetModule
+
+def Options.theoremName (options : Options) : String := options.targetTheorem
+
+def Options.points (options : Options) : Int :=
+  if options.size == 1 then 0 else if options.size == 2 then 1 else if options.size == 3 then 9 else if options.size == 4 then 2 else 25
+
+private def positive (value : String) : IO Nat := do
+  let some n := value.toNat? | throw (IO.userError s!"Expected positive integer, got {value}")
+  ensure (n > 0) "Resource limits must be positive"
+  return n
+
+private partial def parseFlags (options : Options) : List String → IO Options
+  | [] => pure options
+  | "--repo-dir" :: value :: rest => parseFlags {options with repo := value} rest
+  | "--work-dir" :: value :: rest => parseFlags {options with work := value} rest
+  | "--jobs" :: value :: rest => do parseFlags {options with jobs := ← positive value} rest
+  | "--memory-gib" :: value :: rest => do parseFlags {options with memoryGiB := ← positive value} rest
+  | "--disk-gib" :: value :: rest => do parseFlags {options with diskGiB := ← positive value} rest
+  | "--hours" :: value :: rest => do parseFlags {options with hours := ← positive value} rest
+  | "--search-nodes" :: value :: rest => do parseFlags {options with searchNodes := ← positive value} rest
+  | "--export-nodes" :: value :: rest => do parseFlags {options with exportNodes := ← positive value} rest
+  | "--plan" :: rest => do
+    ensure (options.mode != "status") "Choose --plan or --status"
+    parseFlags {options with mode := "plan"} rest
+  | "--status" :: rest => do
+    ensure (options.mode != "plan") "Choose --plan or --status"
+    parseFlags {options with mode := "status"} rest
+  | "--resume" :: rest => parseFlags options rest
+  | "--mode" :: "native" :: rest => parseFlags {options with native := true} rest
+  | "--mode" :: "kernel" :: rest => parseFlags {options with native := false} rest
+  | flag :: _ => throw (IO.userError s!"Unknown or incomplete audit option {flag}")
+
+private partial def canonical (path : FilePath) : IO FilePath := do
+  if ← path.pathExists then return ← IO.FS.realPath path
+  let some parent := path.parent | throw (IO.userError "Workspace has no existing ancestor")
+  let some name := path.fileName | throw (IO.userError "Invalid workspace path")
+  return (← canonical parent) / name
+
+def parse (args : List String) : IO Options := do
+  let file :: theoremName :: flags := args | throw (IO.userError "Expected filename and theorem name")
+  let size ← if file == "GoFormal/OneByOneDraw.lean" && theoremName == "GoFormal.OneByOne.draw" then pure 1
+    else if file == "GoFormal/TwoByTwoDraw.lean" && theoremName == "GoFormal.TwoByTwo.draw" then pure 2
+    else if file == "GoFormal/ThreeByThreeDraw.lean" && theoremName == "GoFormal.ThreeByThree.draw" then pure 3
+    else if file == "GoFormal/FourByFourDraw.lean" && theoremName == "GoFormal.FourByFour.draw" then pure 4
+    else if file == "GoFormal/FiveByFiveDraw.lean" && theoremName == "GoFormal.FiveByFive.draw" then pure 5
+    else throw (IO.userError "No certificate recipe for the requested file/theorem")
+  let home := (← IO.getEnv "HOME").getD "."
+  let work := (← IO.getEnv "GO_FORMAL_AUDIT_WORK_DIR").getD (home ++ s!"/.cache/go-formal/audit-{size}x{size}")
+  let mut options : Options := {work := work, size := size, targetModule := (if size == 1 then "OneByOneDraw" else if size == 2 then "TwoByTwoDraw" else if size == 3 then "ThreeByThreeDraw" else if size == 4 then "FourByFourDraw" else "FiveByFiveDraw"), targetTheorem := theoremName}
+  for (key, flag) in #[
+    ("GO_FORMAL_AUDIT_JOBS", "--jobs"), ("GO_FORMAL_AUDIT_MEMORY_GIB", "--memory-gib"),
+    ("GO_FORMAL_AUDIT_DISK_GIB", "--disk-gib"), ("GO_FORMAL_AUDIT_HOURS", "--hours")] do
+    if let some value ← IO.getEnv key then options ← parseFlags options [flag, value]
+  options ← parseFlags options flags
+  let current ← IO.currentDir
+  let repo ← IO.FS.realPath (if options.repo.isAbsolute then options.repo else current / options.repo)
+  let work ← canonical ((if options.work.isAbsolute then options.work else current / options.work).normalize)
+  ensure (work != repo && !(work.toString.startsWith (repo.toString ++ "/")) &&
+          !(repo.toString.startsWith (work.toString ++ "/"))) "Workspace must be outside the repository"
+  return {options with repo, work}
+
+def manifest (options : Options) : IO Json := do
+  let pin ← jsonFile (options.repo / "tools/sanko/AUDIT.json")
+  let patch ← asIO (pin.getObjValAs? String "patch")
+  let digest ← asIO (pin.getObjValAs? String "patch_sha256")
+  ensure ((← Hash.file (options.repo / "tools/sanko" / patch)) == digest) "Exporter patch pin mismatch"
+  let toolchain ← asIO (pin.getObjValAs? String "lean_toolchain")
+  ensure ((← IO.FS.readFile (options.repo / "lean-toolchain")).trimAscii.copy == toolchain)
+    "Lean toolchain pin mismatch"
+  return pin
+
+def resourcePlan (options : Options) (pin : Json) : Json := Json.mkObj [
+  ("execute", toJson (options.mode == "full")), ("theorem", toJson options.theoremName),
+  ("workspace", toJson options.work.toString), ("pin", pin), ("jobs", toJson options.jobs),
+  ("requested_per_child_address_space_gib", toJson options.memoryGiB),
+  ("address_space_limit_enforced", toJson (!System.Platform.isOSX)), ("workspace_disk_gib", toJson options.diskGiB),
+  ("total_hours_limit_not_estimate", toJson options.hours), ("full_route_tested", toJson false),
+  ("cpu_cores_planning", toJson (if options.size < 5 then "1–4 for small-board validation" else "32–64")), ("ram_gib_planning", toJson (if options.size < 5 then "unmeasured; small-board validation only" else "256–512; 512 preferred")),
+  ("time_planning", toJson (if options.size < 5 then "unmeasured small-board end-to-end test" else "several days or longer; unmeasured, not an upper bound")),
+  ("workers_note", toJson "Thread budget; not independent proof workers"),
+  ("stages", toJson #["generate strategy and leaves", "check leaf declarations",
+    "check complete root", "check final theorem and axioms"])]
+
+end GoFormal.Audit

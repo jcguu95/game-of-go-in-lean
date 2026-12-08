@@ -1,0 +1,12 @@
+{
+  "repository": "https://github.com/cookiephone/sanko",
+  "revision": "f5c657d7d6d551c493b719cc6eafe5c0a8ce21e8",
+  "license": "Apache-2.0",
+  "patch": "certificate-export.patch",
+  "trust": "Untrusted producer. Typed static witnesses, local position certificates and root dependencies require independent Lean checking; legacy static nodes remain pending obligations.",
+  "patch_sha256": "1fea00ec95a7ceff2fe51620f9837305d7843f124a98cfc42366d94a180e4d16",
+  "rust_toolchain": "1.89.0",
+  "lean_toolchain": "leanprover/lean4:v4.37.0-rc1",
+  "mathlib_revision": "9a422c5b432b4aff2bbb4f8c6a3dd49f0c778e52",
+  "audit_protocol": "raw-root-full-audit-v1"
+}

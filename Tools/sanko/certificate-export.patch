@@ -1,0 +1,992 @@
+diff --git a/crates/sanko-core/src/position.rs b/crates/sanko-core/src/position.rs
+index c154bed..60099d3 100644
+--- a/crates/sanko-core/src/position.rs
++++ b/crates/sanko-core/src/position.rs
+@@ -150,6 +150,14 @@ impl<const ROWS: usize, const COLS: usize, const LANES: usize, const NPOINTS: us
+         self.board_after(p).ok().map(|(b, _)| b.key())
+     }
+ 
++    /// Project exporter preview: exact point masks, without a hash or PSK test.
++    /// Native data remains untrusted and must be independently replayed.
++    #[must_use]
++    pub fn board_masks_after(&self, p: Point<ROWS, COLS>) -> Option<(u64, u64)> {
++        self.board_after(p).ok().map(|(b, _)|
++            (b.stones(Color::Black).bits(), b.stones(Color::White).bits()))
++    }
++
+     /// The board after a stone at `p` and the stones it captures, ignoring
+     /// superko (the only rule this does not check).
+     ///
+diff --git a/crates/sanko-search/examples/export_certificate.rs b/crates/sanko-search/examples/export_certificate.rs
+new file mode 100644
+index 0000000..35c8efc
+--- /dev/null
++++ b/crates/sanko-search/examples/export_certificate.rs
+@@ -0,0 +1,99 @@
++//! Project modification, 2026: untrusted certificate producer, not a verifier.
++use std::{env,fs::File,io::{BufWriter,Write}};
++use sanko_core::{Color,Move,Position,HashHistory};
++use sanko_search::{DfpnConfig,RegionConfig,InitialNumbers};
++use sanko_search::prior::DEFAULT_PRIOR_WEIGHTS;
++use sanko_search::dfpn::{solve_dfpn_with_static_certificate,solve_dfpn_with_history_certificate};
++fn run<const R:usize,const C:usize,const L:usize,const N:usize>(args:&[String]) {
++    if let Some(text)=args[5..].iter().find_map(|arg|arg.strip_prefix("--replay-path=")) {
++        let mut pos=Position::<R,C,L,N>::new();
++        let mut history=HashHistory::new(); history.push(pos.board().key());
++        let mut out=BufWriter::new(File::create(&args[4]).expect("replay output"));
++        write!(out,"{{\"format\":\"sanko-replay-1\",\"scope\":\"untrusted move replay, not a strategy proof\",\"rows\":{R},\"cols\":{C},\"steps\":[").unwrap();
++        let mut completed=0;
++        for (index,code) in text.split(',').map(|v|v.parse::<usize>().unwrap()).enumerate() {
++            let mv=Move::<R,C>::decode(code).expect("move code");
++            let (black,white)=(pos.board().stones(Color::Black).bits(),pos.board().stones(Color::White).bits());
++            let preview=if let Move::Stone(p)=mv {pos.board_masks_after(p)} else {Some((black,white))};
++            if index>0 {write!(out,",").unwrap();}
++            write!(out,"{{\"code\":{code},\"before_black\":{black},\"before_white\":{white},\"to_move\":{},\"passes\":{},\"preview\":",pos.to_move() as u8,pos.consecutive_passes()).unwrap();
++            if let Some((b,w))=preview {write!(out,"[{b},{w}]").unwrap();} else {write!(out,"null").unwrap();}
++            match pos.play(mv,&mut history) {
++                Ok(_) => {
++                    completed+=1;
++                    write!(out,",\"result\":\"legal\",\"after_black\":{},\"after_white\":{}}}",pos.board().stones(Color::Black).bits(),pos.board().stones(Color::White).bits()).unwrap();
++                },
++                Err(error) => {
++                    write!(out,",\"result\":\"{error:?}\"}}").unwrap();
++                    eprintln!("replay stopped at index={index} code={code}: {error:?}");
++                    break;
++                },
++            }
++        }
++        writeln!(out,"]}}").unwrap();
++        let metrics=std::path::Path::new(&args[4]).with_file_name("statistics.json");
++        writeln!(BufWriter::new(File::create(metrics).unwrap()),"{{\"root_exported\":false,\"replay_completed_moves\":{completed}}}").unwrap();
++        return;
++    }
++    let threshold=args[3].parse::<i32>().expect("odd doubled threshold");
++    let mut cfg=DfpnConfig{komi_times_two:threshold,node_limit:20_000_000,tt_log_buckets:18,
++        proof_buckets:1<<18,static_cache_log_slots:18,threads:1,progress:true,..Default::default()};
++    let mut prefix=Vec::new(); let mut limit=2_000_000; let mut static_witnesses=false; let mut history_frames=false;
++    for option in &args[5..] {
++        if option=="--learned" {cfg.initial=InitialNumbers::Learned{weights:DEFAULT_PRIOR_WEIGHTS,scale:64.0};}
++        else if option=="--keep-tempo" {cfg.keep_tempo=true;}
++        else if option=="--no-static" {cfg.no_static=true;}
++        else if option=="--regions" {cfg.regions=Some(RegionConfig::default());}
++        else if option=="--prune-black" {cfg.prune_for=Some(Color::Black);}
++        else if option=="--static-witnesses" {static_witnesses=true;}
++        else if option=="--history-frames" {history_frames=true;}
++        else if let Some(v)=option.strip_prefix("--tt-log=") {cfg.tt_log_buckets=v.parse().unwrap();}
++        else if let Some(v)=option.strip_prefix("--proof-log=") {cfg.proof_buckets=1u64.checked_shl(v.parse().unwrap()).expect("proof log");}
++        else if let Some(v)=option.strip_prefix("--region-interior=") {let mut r=cfg.regions.unwrap_or_default();r.interior=v.parse().unwrap();cfg.regions=Some(r);}
++        else if let Some(v)=option.strip_prefix("--first=") {prefix.push(Move::<R,C>::decode(v.parse().unwrap()).expect("first move"));}
++        else if let Some(v)=option.strip_prefix("--threads=") {cfg.threads=v.parse().unwrap();}
++        else if let Some(v)=option.strip_prefix("--nodes=") {cfg.node_limit=v.parse().unwrap();}
++        else if let Some(v)=option.strip_prefix("--export-nodes=") {limit=v.parse().unwrap();}
++        else {panic!("unknown option {option}");}
++    }
++    let result=if history_frames {solve_dfpn_with_history_certificate::<R,C,L,N>(&prefix,cfg,limit)}
++        else {solve_dfpn_with_static_certificate::<R,C,L,N>(&prefix,cfg,limit,static_witnesses)};
++    let output=BufWriter::new(File::create(&args[4]).expect("output file"));
++    result.write_json(output).expect("write export");
++    let metrics=std::path::Path::new(&args[4]).with_file_name("statistics.json");
++    result.write_statistics(BufWriter::new(File::create(metrics).expect("statistics"))).expect("write statistics");
++    eprintln!("search winner={:?}; root={:?}; pending_static={}; error={:?}",result.search.winner,result.root,result.pending_static,result.error);
++    if result.error.is_some() {std::process::exit(2);}
++}
++fn main() {
++    let args=env::args().collect::<Vec<_>>();
++    assert!(args.len()>=5,"usage: export_certificate ROWS COLS THRESHOLD2 OUTPUT [options]");
++    if args[5..].iter().any(|arg|arg=="--local-join") {
++        assert!(args[1]=="5" && args[2]=="5","local join export is restricted to 5x5");
++        let configs=args[5..].iter().filter_map(|arg|arg.strip_prefix("--local-config="))
++            .map(|text| {
++                let parts=text.split(',').collect::<Vec<_>>();
++                assert!(parts.len()==4,"local configuration requires region,anchors,white,interior");
++                (parts[0].parse::<u64>().unwrap(),parts[1].parse::<u64>().unwrap(),
++                    parts[2].parse::<u64>().unwrap(),parts[3].parse::<bool>().unwrap())
++            }).collect::<Vec<_>>();
++        assert!(!configs.is_empty(),"local configurations are required");
++        let start=std::time::Instant::now();
++        let output=BufWriter::new(File::create(&args[4]).expect("local output file"));
++        let (nodes,roots,states)=sanko_search::dfpn::write_local_join_5x5(&configs,output)
++            .expect("local join export");
++        let elapsed=start.elapsed().as_secs_f64();
++        let metrics=std::path::Path::new(&args[4]).with_file_name("statistics.json");
++        writeln!(BufWriter::new(File::create(metrics).expect("statistics")),
++            "{{\"root_exported\":false,\"local_join_nodes\":{nodes},\"local_join_roots\":{roots},\"local_solver_states\":{states},\"local_join_seconds\":{elapsed}}}")
++            .expect("write local statistics");
++        eprintln!("local join nodes={nodes} roots={roots} states={states}; no global root search");
++        return;
++    }
++    match (args[1].parse::<usize>().unwrap(),args[2].parse::<usize>().unwrap()) {
++        (1,1)=>run::<1,1,1,1>(&args),(1,2)=>run::<1,2,1,2>(&args),
++        (1,3)=>run::<1,3,1,3>(&args),(2,2)=>run::<2,2,1,4>(&args),
++        (3,3)=>run::<3,3,1,9>(&args),(5,5)=>run::<5,5,1,25>(&args),
++        _=>panic!("unsupported certificate board dimensions"),
++    }
++}
+diff --git a/crates/sanko-search/src/dfpn.rs b/crates/sanko-search/src/dfpn.rs
+index 33cad5c..09ea4a4 100644
+--- a/crates/sanko-search/src/dfpn.rs
++++ b/crates/sanko-search/src/dfpn.rs
+@@ -85,6 +85,8 @@
+ //! but it makes disproofs of `c` unsound, so a root result against `c` is then
+ //! reported as unknown.
+ 
++mod certificate;
++mod certificate_static;
+ mod drivers;
+ mod ghi;
+ mod regions;
+@@ -102,7 +104,10 @@ use sanko_core::{
+     Position, STM_BLACK, STM_WHITE, Symmetry, UndoInfo, terminal_winner,
+ };
+ 
+-pub use drivers::{root_children, solve_dfpn, solve_dfpn_resumable};
++pub use certificate::CertificateExport;
++pub use certificate_static::write_local_join_5x5;
++pub use drivers::{root_children, solve_dfpn, solve_dfpn_resumable, solve_dfpn_with_certificate,
++    solve_dfpn_with_static_certificate, solve_dfpn_with_history_certificate};
+ pub use types::{DfpnConfig, DfpnResult, DfpnStats, Progress, RegionConfig, ResumableResult};
+ 
+ use crate::pathscan::PathScan;
+@@ -1230,6 +1235,11 @@ impl<'a, const ROWS: usize, const COLS: usize, const LANES: usize, const NPOINTS
+ 
+         let result = if let Some(i) = win_now {
+             let attrs = self.win_attrs(kids[i].attrs);
++            // Project exporter: retain the actual root choice before cache
++            // insertion can evict it or a child. This is untrusted metadata.
++            if depth == 0 {
++                self.root_kids = kids.iter().map(|k| (k.mv,k.phi,k.delta,k.key)).collect();
++            }
+             self.store_proof(&me, true, attrs, kids[i].mv, 1);
+             (0, INF, attrs)
+         } else {
+@@ -1308,6 +1318,10 @@ impl<'a, const ROWS: usize, const COLS: usize, const LANES: usize, const NPOINTS
+                     let i = kids.iter().position(|c| c.delta == 0).expect("phi == 0");
+                     let attrs = self.win_attrs(kids[i].attrs);
+                     let work = self.stats.nodes - work_start + 1;
++                    // Project exporter: preserve the selected actual move.
++                    if depth == 0 {
++                        self.root_kids = kids.iter().map(|k| (k.mv,k.phi,k.delta,k.key)).collect();
++                    }
+                     self.store_proof(&me, true, attrs, kids[i].mv, work);
+                     break (0, INF, attrs);
+                 }
+diff --git a/crates/sanko-search/src/dfpn/certificate.rs b/crates/sanko-search/src/dfpn/certificate.rs
+new file mode 100644
+index 0000000..007308e
+--- /dev/null
++++ b/crates/sanko-search/src/dfpn/certificate.rs
+@@ -0,0 +1,439 @@
++//! Project modification: export data for independent replay, never a trusted proof.
++//! Static verdicts carry independently checkable witnesses. Copyright 2026.
++use std::collections::HashMap;
++use std::io::{self, Write, BufWriter};
++use std::fs::{File, OpenOptions};
++use std::path::PathBuf;
++use sanko_core::{Color, Move, PlayError};
++use super::{Attrs, Child, DfpnResult, INF, Searcher, winner_at_end};
++use super::certificate_static::StaticBuilder;
++
++#[derive(Clone, Debug, Eq, PartialEq, Hash)]
++enum Node {
++    Leaf,
++    Choose { code: usize, child: usize },
++    Respond(Vec<usize>),
++    RespondAll(Vec<Vec<usize>>),
++    Cut(usize),
++    Pending { black: u64, white: u64, to_move: u8, passes: u8,
++        territory: u64, captures: [u64; 2], history: Vec<(u64, u64)>, moves: Vec<usize> },
++}
++
++// Conservative generation-only dependency summaries. A cached raw node is
++// still replayed at every actual history by the independent Lean checker.
++#[derive(Clone, Debug, Eq, PartialEq, Hash)]
++struct Dependencies {
++    produced: [u64; 4],
++    required: Vec<(u64,u64)>,
++    territory: u64,
++    common_black: u64,
++    common_white: u64,
++    min_stones: u32,
++}
++impl Default for Dependencies {
++    fn default() -> Self {
++        Self { produced:[0;4],required:Vec::new(),territory:0,
++            common_black:u64::MAX,common_white:u64::MAX,min_stones:u32::MAX }
++    }
++}
++impl Dependencies {
++    fn add_produced(&mut self, hash: u64, black: u64, white: u64) {
++        self.common_black &= black;
++        self.common_white &= white;
++        self.min_stones = self.min_stones.min(black.count_ones()+white.count_ones());
++        for i in 0..4 {
++            self.produced[i] |= 1u64 << ((hash >> (i * 16)) & 63);
++        }
++    }
++    fn may_produce(&self, hash: u64) -> bool {
++        (0..4).all(|i| self.produced[i] & (1u64 << ((hash >> (i * 16)) & 63)) != 0)
++    }
++    fn require(&mut self, black: u64, white: u64) {
++        if !self.required.contains(&(black,white)) { self.required.push((black,white)); }
++    }
++    fn join(&mut self, other: Self) {
++        for i in 0..4 { self.produced[i] |= other.produced[i]; }
++        self.territory |= other.territory;
++        self.common_black &= other.common_black;
++        self.common_white &= other.common_white;
++        self.min_stones = self.min_stones.min(other.min_stones);
++        for (black,white) in other.required { self.require(black,white); }
++    }
++}
++#[derive(Copy, Clone, Debug, Eq, PartialEq, Hash)]
++struct ReplayKey { black: u64, white: u64, to_move: u8, passes: u8 }
++
++// Exact source frames and child-case references. Dependency fields are only
++// proposed history contracts; the consumer must prove all edge obligations.
++#[derive(Clone, Debug, Eq, PartialEq, Hash)]
++struct FrameCase { source: ReplayKey, raw_node: usize, recipe: Node, deps: Dependencies,
++    allowed_exceptions: Vec<(u64,u64)> }
++
++
++// Frame records are written once in postorder. Keeping them in both a vector
++// and a hash map would duplicate the complete root data in memory. The actual
++// replay memo still retains its checked-at-generation source frame ID.
++#[derive(Debug)]
++struct FrameSpool {
++    path: PathBuf,
++    writer: Option<BufWriter<File>>,
++    cases: usize,
++    exceptions: usize,
++}
++impl FrameSpool {
++    fn new() -> io::Result<Self> {
++        let stamp=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
++            .map_err(io::Error::other)?.as_nanos();
++        let path=std::env::temp_dir().join(format!("sanko-history-frames-{}-{stamp}.json",std::process::id()));
++        let file=OpenOptions::new().write(true).create_new(true).open(&path)?;
++        Ok(Self{path,writer:Some(BufWriter::with_capacity(1024*1024,file)),cases:0,exceptions:0})
++    }
++    fn append(&mut self, case: &FrameCase) -> io::Result<usize> {
++        let out=self.writer.as_mut().ok_or_else(||io::Error::other("frame spool already closed"))?;
++        write_frame_case(out,case)?;
++        self.cases+=1;
++        self.exceptions+=case.allowed_exceptions.len();
++        Ok(self.cases)
++    }
++    fn finish(&mut self) -> io::Result<()> {
++        if let Some(mut out)=self.writer.take() {out.flush()?;}
++        Ok(())
++    }
++    fn copy(&self, out: &mut impl Write) -> io::Result<()> {
++        if self.writer.is_some() {return Err(io::Error::other("frame spool not flushed"));}
++        io::copy(&mut File::open(&self.path)?,out)?;
++        Ok(())
++    }
++}
++impl Drop for FrameSpool {
++    fn drop(&mut self) {
++        self.writer.take();
++        // This exact path was exclusively created by this producer instance.
++        let _=std::fs::remove_file(&self.path);
++    }
++}
++fn write_frame_case(out: &mut impl Write, case: &FrameCase) -> io::Result<()> {
++    let frame=case.source;
++    let deps=&case.deps;
++    write!(out,",{{\"black\":{},\"white\":{},\"to_move\":{},\"passes\":{},\"raw_node\":{},\"required\":[",
++        frame.black,frame.white,frame.to_move,frame.passes,case.raw_node)?;
++    for (index,(black,white)) in deps.required.iter().enumerate() {
++        if index>0 {write!(out,",")?;} write!(out,"[{black},{white}]")?;
++    }
++    write!(out,"],\"allowed_exceptions\":[")?;
++    for (index,(black,white)) in case.allowed_exceptions.iter().enumerate() {
++        if index>0 {write!(out,",")?;} write!(out,"[{black},{white}]")?;
++    }
++    write!(out,"],\"produced_filter\":{:?},\"common_black\":{},\"common_white\":{},\"min_stones\":{},\"territory\":{},\"recipe\":",
++        deps.produced,deps.common_black,deps.common_white,deps.min_stones,deps.territory)?;
++    match &case.recipe {
++        Node::Leaf=>write!(out,"{{\"kind\":\"terminal\"}}")?,
++        Node::Choose{code,child}=>write!(out,"{{\"kind\":\"choose\",\"code\":{code},\"child\":{child}}}")?,
++        Node::RespondAll(children)=>write!(out,"{{\"kind\":\"respond_all\",\"children\":{children:?}}}")?,
++        Node::Respond(children)=>write!(out,"{{\"kind\":\"respond\",\"children\":{children:?}}}")?,
++        Node::Cut(witness)=>write!(out,"{{\"kind\":\"cut\",\"witness\":{witness}}}")?,
++        Node::Pending{..}=>return Err(io::Error::other("history frames require typed static witnesses")),
++    }
++    write!(out,"}}")?;
++    Ok(())
++}
++
++/// An untrusted data object. Only complete terminal replay trees can be sent
++/// to the format-1 importer; pending static leaves use a distinct draft schema.
++#[derive(Debug)]
++pub struct CertificateExport {
++    pub search: DfpnResult,
++    nodes: Vec<Node>,
++    pub root: Option<usize>,
++    pub pending_static: usize,
++    pub error: Option<String>,
++    rows: usize,
++    cols: usize,
++    winner: Option<Color>,
++    komi2: i32,
++    prefix: Vec<usize>,
++    expansions: usize,
++    static_proofs: StaticBuilder,
++    with_static: bool,
++    pub(super) search_seconds: f64,
++    pub(super) read_back_seconds: f64,
++    pub(super) export_seconds: f64,
++    memo_hits: usize,
++    memo_entries: usize,
++    with_frames: bool,
++    frame_spool: Option<FrameSpool>,
++    frame_root: Option<usize>,
++    frame_prefix: Vec<usize>,
++    frame_guard_misses: usize,
++    first_frame_guard_miss: Option<String>,
++}
++impl CertificateExport {
++    /// Work counters and exported data size; none is a proof claim.
++    pub fn write_statistics(&self, mut out: impl Write) -> io::Result<()> {
++        let s=&self.search.stats;
++        write!(out, "{{\"search_seconds\":{},\"read_back_seconds\":{},\"export_seconds\":{},\"export_memo_hits\":{},\"export_memo_entries\":{},",
++            self.search_seconds,self.read_back_seconds,self.export_seconds,self.memo_hits,self.memo_entries)?;
++        write!(out, "\"frame_cases\":{},\"frame_guard_filter_misses\":{},",self.frame_spool.as_ref().map_or(0,|spool|spool.cases),self.frame_guard_misses)?;
++        write!(out,"\"frame_history_exceptions\":{},",self.frame_spool.as_ref().map_or(0,|spool|spool.exceptions))?;
++        writeln!(out, "\"search_nodes\":{},\"search_simulation_nodes\":{},\"search_total_work_nodes\":{},\"search_children\":{},\"search_terminal_leaves\":{},\"search_static_leaves\":{},\"search_region_leaves\":{},\"search_proofs_stored\":{},\"search_reuse_checked\":{},\"search_twin_hits\":{},\"export_visits\":{},\"export_nodes\":{},\"export_pending_static\":{},\"static_witnesses\":{},\"local_program_nodes\":{},\"local_solver_states\":{},\"root_exported\":{}}}",
++            s.nodes,s.sim_nodes,s.nodes+s.sim_nodes,s.children,s.terminal_leaves,s.static_leaves,s.region_leaves,s.proofs_stored,
++            s.reuse_checked,s.twin_hits,self.expansions,self.nodes.len(),self.pending_static,
++            self.static_proofs.witnesses.len(),self.static_proofs.nodes.len(),self.static_proofs.states(),self.root.is_some())
++    }
++    fn write_frames(&self, out: &mut impl Write) -> io::Result<()> {
++        write!(out, ",\"history_frames\":{{\"format\":\"sanko-history-frames-2\",\"scope\":\"untrusted guarded strategy candidates\",\"hash_keys\":[")?;
++        for point in 0..self.rows*self.cols {
++            if point>0 {write!(out,",")?;}
++            let black=sanko_core::mix64(0xC0FF_EEC0_DEC0_DEC0u64.wrapping_add(point as u64).wrapping_add(sanko_core::GOLDEN_GAMMA));
++            let white=sanko_core::mix64(0xDEAD_BEEF_CAFE_F00Du64.wrapping_add(point as u64).wrapping_add(sanko_core::GOLDEN_GAMMA));
++            write!(out,"[{black},{white}]")?;
++        }
++        write!(out,"],\"prefix_codes\":{:?},\"root\":",self.frame_prefix)?;
++        match self.frame_root {Some(root)=>write!(out,"{root}")?,None=>write!(out,"null")?}
++        write!(out,",\"filter_misses\":{},\"first_filter_miss\":",self.frame_guard_misses)?;
++        match &self.first_frame_guard_miss {Some(text)=>json_string(out,text)?,None=>write!(out,"null")?}
++        write!(out,",\"cases\":[{{\"kind\":\"terminal\"}}")?;
++        self.frame_spool.as_ref().ok_or_else(||io::Error::other("missing frame spool"))?.copy(out)?;
++        write!(out,"]}}")
++    }
++    pub fn write_json(&self, mut out: impl Write) -> io::Result<()> {
++        let complete = self.error.is_none() && self.pending_static == 0 && self.root.is_some() && self.prefix.is_empty();
++        let format = if self.with_static { "\"sanko-root-2\"" } else if complete { "1" } else { "\"sanko-draft-1\"" };
++        write!(out, "{{\"format\":{format},\"rules\":\"sanko-positional-superko-zero-komi\"")?;
++        if !complete || self.with_static {
++            let status = if !self.with_static { "unverified" } else if complete { "complete_unverified" } else { "incomplete" };
++            write!(out, ",\"status\":\"{status}\",\"pending_static\":{},\"export_expansions\":{},\"prefix_codes\":{:?},\"error\":", self.pending_static, self.expansions, self.prefix)?;
++            match &self.error { Some(e) => json_string(&mut out, e)?, None => write!(out, "null")? }
++        }
++        if self.with_frames { self.write_frames(&mut out)?; }
++        if self.with_static {
++            write!(out, ",")?;
++            self.static_proofs.write_json(&mut out)?;
++        }
++        let winner = if self.winner == Some(Color::Black) { "black" } else { "white" };
++        write!(out, ",\"certificates\":[{{\"name\":\"sanko_export\",\"rows\":{},\"cols\":{},\"winner\":\"{winner}\",\"threshold2\":{},\"nodes\":[", self.rows,self.cols,self.komi2)?;
++        for (i,node) in self.nodes.iter().enumerate() {
++            if i != 0 { write!(out, ",")?; }
++            match node {
++                Node::Leaf => write!(out, "{{\"kind\":\"leaf\"}}")?,
++                Node::Choose { code, child } => {
++                    write!(out, "{{\"kind\":\"choose\",\"action\":")?;
++                    if *code == self.rows*self.cols { write!(out,"\"pass\"")?; }
++                    else { write!(out,"{{\"row\":{},\"col\":{}}}",code/self.cols,code%self.cols)?; }
++                    write!(out,",\"children\":[{child}]}}")?;
++                },
++                Node::Respond(children) => write!(out,"{{\"kind\":\"respond\",\"children\":{children:?}}}")?,
++                Node::RespondAll(children) => write!(out,"{{\"kind\":\"respond_all\",\"children\":{children:?}}}")?,
++                Node::Cut(witness) => write!(out,"{{\"kind\":\"cut\",\"witness\":{witness}}}")?,
++                Node::Pending { black,white,to_move,passes,territory,captures,history,moves } => {
++                    write!(out,"{{\"kind\":\"pending_static\",\"black_bits\":{black},\"white_bits\":{white},\"to_move\":{to_move},\"passes\":{passes},\"territory_bits\":{territory},\"capture_bits\":{captures:?},\"history_boards\":[")?;
++                    for (j,(b,w)) in history.iter().enumerate() { if j>0 {write!(out,",")?;} write!(out,"[{b},{w}]")?; }
++                    write!(out,"],\"move_codes\":{moves:?}}}")?;
++                }
++            }
++        }
++        write!(out, "],\"root\":")?;
++        match self.root { Some(r) => write!(out,"{r}")?, None => write!(out,"null")? }
++        writeln!(out,"}}]}}")
++    }
++}
++fn json_string(out: &mut impl Write, value: &str) -> io::Result<()> {
++    write!(out,"\"")?;
++    for c in value.chars() { match c {
++        '"' => write!(out,"\\\"")?, '\\' => write!(out,"\\\\")?,
++        '\n' => write!(out,"\\n")?, '\r' => write!(out,"\\r")?, '\t' => write!(out,"\\t")?,
++        c if c < ' ' => write!(out,"\\u{:04x}",c as u32)?, c => write!(out,"{c}")?,
++    }}
++    write!(out,"\"")
++}
++struct Builder { nodes: Vec<Node>, ids: HashMap<Node,usize>, visits: usize, limit: usize,
++    pending: usize, moves: Vec<usize>, static_proofs: StaticBuilder, with_static: bool,
++    memo: HashMap<ReplayKey,(usize,usize,Dependencies)>, memo_hits: usize,
++    with_frames: bool, frame_spool: Option<FrameSpool>,
++    last_frame: usize, last_recipe: Node, frame_guard_misses: usize, first_frame_guard_miss: Option<String> }
++impl Builder {
++    fn intern(&mut self, node: Node) -> usize {
++        self.last_recipe=node.clone();
++        if let Some(&id) = self.ids.get(&node) { return id; }
++        let id=self.nodes.len(); self.ids.insert(node.clone(),id); self.nodes.push(node); id
++    }
++    fn intern_with_frame(&mut self, node: Node, recipe: Node) -> usize {
++        let id=self.intern(node); self.last_recipe=recipe; id
++    }
++    fn append_frame(&mut self, case: FrameCase) -> Result<usize,String> {
++        self.frame_spool.as_mut().ok_or_else(||"missing frame spool".to_owned())?
++            .append(&case).map_err(|error|format!("frame spool write: {error}"))
++    }
++}
++impl<const R: usize,const C: usize,const L: usize,const N: usize> Searcher<'_,R,C,L,N> {
++    fn export_node(&mut self, b: &mut Builder, winner: Color, depth: usize) -> Result<(usize,Dependencies),String> {
++        b.visits+=1;
++        if b.visits % 10_000_000 == 0 {
++            eprintln!("export visits={} nodes={} witnesses={} local_nodes={} memo_hits={}",
++                b.visits,b.nodes.len(),b.static_proofs.witnesses.len(),b.static_proofs.nodes.len(),b.memo_hits);
++        }
++        if b.visits>b.limit || depth>=1000 { return Err(format!("export limit at move codes {:?}",b.moves)); }
++        if self.pos.is_terminal() {
++            b.last_frame=0;
++            return if winner_at_end(&self.pos,self.cfg.komi_times_two)==winner { Ok((0,Dependencies::default())) }
++                else { Err(format!("losing terminal at move codes {:?}",b.moves)) };
++        }
++        let top = self.top();
++        let identity = ReplayKey { black:top.black,white:top.white,to_move:self.pos.to_move() as u8,
++            passes:self.pos.consecutive_passes() };
++        if b.with_static && let Some((id,frame,deps)) = b.memo.get(&identity)
++            && self.top().cap[Color::Black as usize] & deps.territory == 0
++            && deps.required.iter().all(|&(black,white)| self.path.iter().any(|past|
++                past.black == black && past.white == white))
++            // Selected Black placements must remain legal. Extra old White
++            // choices may become illegal: respond_all checks actual action slots.
++            && !self.sig_src.iter().zip(self.path.iter()).any(|((hash,_),past)|
++                u32::from(past.stones) >= deps.min_stones &&
++                past.black & deps.common_black == deps.common_black &&
++                past.white & deps.common_white == deps.common_white &&
++                deps.may_produce(*hash)) {
++            b.memo_hits += 1;
++            b.last_frame=*frame;
++            return Ok((*id,deps.clone()));
++        }
++        let (id,mut deps) = self.export_node_inner(b,winner,depth)?;
++        // This board is present in every replay of this node. Descendant PSK
++        // exclusions depending on it need no additional prehistory assumption.
++        deps.required.retain(|&(black,white)| black != identity.black || white != identity.white);
++        if b.with_frames {
++            // A failure may be a Bloom false positive. It is evidence that
++            // this proposed contract needs refinement, not a solver verdict.
++            let miss=self.sig_src.iter().zip(self.path.iter()).find(|((hash,_),past)|
++                (u32::from(past.stones)>=deps.min_stones &&
++                 past.black & deps.common_black == deps.common_black &&
++                 past.white & deps.common_white == deps.common_white && deps.may_produce(*hash)) ||
++                past.black & deps.territory & !identity.black != 0);
++            if let Some((_,past))=miss {
++                b.frame_guard_misses+=1;
++                if b.first_frame_guard_miss.is_none() {
++                    b.first_frame_guard_miss=Some(format!("source Black={} White={} path={:?} older Black={} White={}",identity.black,identity.white,b.moves,past.black,past.white));
++                }
++            }
++            // Exact historical boards that the coarse filter cannot distinguish.
++            // They are untrusted candidates: Lean checks every selected target
++            // avoids them and every child accepts each parent exception.
++            let mut allowed_exceptions=Vec::new();
++            for ((hash,_),past) in self.sig_src.iter().zip(self.path.iter()) {
++                if u32::from(past.stones)>=deps.min_stones &&
++                    past.black & deps.common_black == deps.common_black &&
++                    past.white & deps.common_white == deps.common_white && deps.may_produce(*hash) &&
++                    !allowed_exceptions.contains(&(past.black,past.white)) {
++                    allowed_exceptions.push((past.black,past.white));
++                }
++            }
++            b.last_frame=b.append_frame(FrameCase{source:identity,raw_node:id,recipe:b.last_recipe.clone(),deps:deps.clone(),allowed_exceptions})?;
++        }
++        if b.with_static { b.memo.insert(identity,(id,b.last_frame,deps.clone())); }
++        Ok((id,deps))
++    }
++    fn export_node_inner(&mut self, b: &mut Builder, winner: Color, depth: usize) -> Result<(usize,Dependencies),String> {
++        // This shortcut produces an actual terminal transition, not a static leaf.
++        if self.pos.to_move()==winner && self.pos.consecutive_passes()==1
++            && winner_at_end(&self.pos,self.cfg.komi_times_two)==winner {
++            return Ok((b.intern(Node::Choose{code:N,child:0}),Dependencies::default()));
++        }
++        let (canon,_) = self.canon(); let key=self.key_of(canon);
++        if let Some((w,Some(territory)))=self.static_eval(key,None) {
++            if w != winner { return Err(format!("opposite static verdict at {:?}",b.moves)); }
++            let top=self.top();
++            let deps=Dependencies { territory,..Dependencies::default() };
++            if b.with_static {
++                if winner != Color::Black { return Err("typed static export currently requires Black".to_owned()); }
++                let cfg = self.cfg.regions.unwrap_or(super::RegionConfig { max:0, interior:0 });
++                let witness = b.static_proofs.witness::<C,N>(top.black,top.white,cfg.interior,cfg.max)
++                    .map_err(|error| format!("static witness at {:?}: {error}", b.moves))?;
++                return Ok((b.intern(Node::Cut(witness)),deps));
++            }
++            let node=Node::Pending{black:top.black,white:top.white,to_move:self.pos.to_move() as u8,
++                passes:self.pos.consecutive_passes(),territory,captures:top.cap,
++                history:self.path.iter().map(|p|(p.black,p.white)).collect(),moves:b.moves.clone()};
++            b.pending+=1; return Ok((b.intern(node),deps));
++        }
++        if self.pos.to_move()==winner {
++            let code = if let Some(code)=self.stored_win_move() {code} else {
++                // Missing witnesses are repaired on the exact current history.
++                let root=Child{mv:0,phi:1,delta:1,key,base_key:key,twin:false,attrs:Attrs::UNPROVEN,fresh:false};
++                self.root_kids.clear();
++                let (phi,_,_)=self.mid(root,INF-1,INF-1,0);
++                if phi!=0 || self.aborted {return Err(format!("unavailable winning witness at {:?}",b.moves));}
++                // Preserve MID's chosen move directly, independently of cache eviction.
++                self.root_kids.iter().find(|(_,_,delta,_)| *delta == 0)
++                    .map(|(code,_,_,_)| usize::from(*code))
++                    .or_else(|| self.stored_win_move()).or_else(|| self.children_numbers().into_iter()
++                    .find(|(_,_,delta)| *delta == 0).map(|(code,_,_)| code))
++                    .ok_or_else(||format!("missing winning child after repair at {:?}",b.moves))?
++            };
++            let mv=Move::<R,C>::decode(code).ok_or_else(||"invalid stored move".to_owned())?;
++            let undo=self.do_move(mv).map_err(|e|format!("illegal stored move {code}: {e:?}"))?;
++            let produced=self.sym_hashes.0[0];
++            let (produced_black,produced_white)=(self.top().black,self.top().white);
++            b.moves.push(code); let child=self.export_node(b,winner,depth+1); let child_frame=b.last_frame; b.moves.pop(); self.undo(&undo);
++            let (child,mut deps)=child?;
++            if code<N { deps.add_produced(produced,produced_black,produced_white); }
++            Ok((b.intern_with_frame(Node::Choose{code,child},Node::Choose{code,child:child_frame}),deps))
++        } else {
++            // Exact opponent order: pass, resignation, row-major legal placements.
++            // No opponent pruning or symmetry merging is used in the raw data.
++            let undo=self.do_move(Move::Pass).map_err(|e|format!("illegal pass: {e:?}"))?;
++            b.moves.push(N); let pass=self.export_node(b,winner,depth+1); let pass_frame=b.last_frame; b.moves.pop(); self.undo(&undo);
++            let (pass,mut deps)=pass?;
++            let mut children=vec![pass,0];
++            let mut all_children=vec![vec![pass],vec![0]];
++            let mut frame_children=vec![vec![pass_frame],vec![0]];
++            for code in 0..N {
++                let mv=Move::<R,C>::decode(code).expect("board point");
++                match self.do_move(mv) {
++                    Ok(undo) => {
++                        b.moves.push(code); let child=self.export_node(b,winner,depth+1); let child_frame=b.last_frame; b.moves.pop(); self.undo(&undo);
++                        let (child,child_deps)=child?;
++                        children.push(child); all_children.push(vec![child]); frame_children.push(vec![child_frame]); deps.join(child_deps);
++                    },
++                    Err(PlayError::PositionalSuperko) => {
++                        all_children.push(Vec::new()); frame_children.push(Vec::new());
++                        if let Move::Stone(point)=mv && let Some((black,white))=self.pos.board_masks_after(point) {
++                            deps.require(black,white);
++                        }
++                    },
++                    Err(_) => { all_children.push(Vec::new()); frame_children.push(Vec::new()); },
++                }
++            }
++            let node=if b.with_static {Node::RespondAll(all_children)} else {Node::Respond(children)};
++            Ok((b.intern_with_frame(node,Node::RespondAll(frame_children)),deps))
++        }
++    }
++    pub(super) fn certificate_export(&mut self, search: DfpnResult, prefix: &[Move<R,C>], limit: usize,
++        with_static: bool, with_frames: bool) -> CertificateExport {
++        let (frame_spool,spool_error)=if with_frames {
++            match FrameSpool::new() {Ok(spool)=>(Some(spool),None),Err(error)=>(None,Some(format!("frame spool create: {error}")))}
++        } else {(None,None)};
++        let mut b=Builder{nodes:vec![Node::Leaf],ids:HashMap::from([(Node::Leaf,0)]),visits:0,limit,pending:0,
++            moves:prefix.iter().map(|m|m.encode()).collect(),static_proofs:StaticBuilder::new(),with_static,
++            memo:HashMap::new(),memo_hits:0,
++            with_frames,frame_spool,last_frame:0,last_recipe:Node::Leaf,
++            frame_guard_misses:0,first_frame_guard_miss:None};
++        let winner=search.winner;
++        let result=if let Some(error)=spool_error {Err(error)} else if self.cfg.komi_times_two%2==0 {Err("only odd thresholds are supported".to_owned())}
++            else if let Some(w)=winner {self.export_node(&mut b,w,0)} else {Err("search result unknown".to_owned())};
++        let mut frame_root=result.as_ref().ok().map(|_|b.last_frame);
++        let (mut root,mut error)=match result {Ok((r,_))=>(Some(r),None),Err(e)=>(None,Some(e))};
++        if let Some(spool)=&mut b.frame_spool && let Err(failure)=spool.finish() {
++            root=None;frame_root=None;error=Some(format!("frame spool flush: {failure}"));
++        }
++        let mut remaining_prefix=prefix.iter().map(|m|m.encode()).collect::<Vec<_>>();
++        // A single Black opening move may be lifted to an empty-board strategy.
++        if prefix.len()==1 && winner==Some(Color::Black) && let Some(r)=root {
++            root=Some(b.intern(Node::Choose{code:prefix[0].encode(),child:r}));remaining_prefix.clear();
++        }
++        CertificateExport{with_frames,frame_spool:b.frame_spool,frame_root,
++            frame_prefix:prefix.iter().map(|m|m.encode()).collect(),frame_guard_misses:b.frame_guard_misses,
++            first_frame_guard_miss:b.first_frame_guard_miss,search,nodes:b.nodes,root,pending_static:b.pending,error,rows:R,cols:C,
++            winner,komi2:self.cfg.komi_times_two,prefix:remaining_prefix,expansions:b.visits,
++            memo_hits:b.memo_hits,memo_entries:b.memo.len(),
++            static_proofs:b.static_proofs,with_static,search_seconds:0.0,read_back_seconds:0.0,export_seconds:0.0}
++    }
++}
+diff --git a/crates/sanko-search/src/dfpn/certificate_static.rs b/crates/sanko-search/src/dfpn/certificate_static.rs
+new file mode 100644
+index 0000000..1554cd4
+--- /dev/null
++++ b/crates/sanko-search/src/dfpn/certificate_static.rs
+@@ -0,0 +1,309 @@
++//! Untrusted concrete witnesses for the independently proved Lean leaf checker.
++//! Local programs are pooled; no native verdict is accepted by the consumer.
++use std::collections::HashMap;
++use std::io::{self, Write};
++use sanko_core::{board_mask, neighbors_bits};
++
++#[derive(Clone, Debug, Eq, PartialEq, Hash)]
++pub(super) enum LocalNode {
++    Leaf,
++    Choose { code: usize, child: usize },
++    Respond(Vec<usize>),
++}
++
++#[derive(Clone, Debug, Eq, PartialEq, Hash)]
++struct RegionWitness {
++    region: u64,
++    anchors: u64,
++    white: u64,
++    interior: bool,
++    root: usize,
++}
++
++#[derive(Clone, Debug, Eq, PartialEq, Hash)]
++pub(super) struct StaticWitness {
++    cores: Vec<(usize, u64)>,
++    rooms: Vec<u64>,
++    regions: Vec<RegionWitness>,
++}
++
++#[derive(Copy, Clone, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
++struct LocalKey {
++    region: u64,
++    anchors: u64,
++    white: u64,
++    fills: u64,
++    white_turn: bool,
++    interior: bool,
++}
++
++/// Export each winning local position once, with its actual chosen successor
++/// positions. This is untrusted data for a checker that joins proved children.
++pub fn write_local_join_5x5(configs: &[(u64,u64,u64,bool)], mut out: impl Write)
++    -> Result<(usize,usize,usize),String> {
++    let mut builder=StaticBuilder::new();
++    let mut roots=Vec::new();
++    for &(region,anchors,white,interior) in configs {
++        if region==0 || region & !board_mask::<25>()!=0 || anchors & !region!=0 || white & !region!=0 {
++            return Err("invalid standalone local configuration".to_owned());
++        }
++        let key=LocalKey{region,anchors,white,fills:0,white_turn:true,interior};
++        builder.solve::<5,25>(key).ok_or_else(||format!("local root is not winning: {key:?}"))?;
++        roots.push(key);
++    }
++    let mut entries=builder.memo.iter().filter_map(|(key,raw)|raw.map(|raw|(*key,raw)))
++        .collect::<Vec<_>>();
++    entries.sort_by_key(|(key,raw)|(*raw,*key));
++    let ids=entries.iter().enumerate().map(|(i,(key,_))|(*key,i)).collect::<HashMap<_,_>>();
++    let mut budgets=Vec::<usize>::new();
++    write!(out,"{{\"format\":\"sanko-local-join-1\",\"scope\":\"local strategies only; no empty Go root claim\",\"rows\":5,\"cols\":5,\"configs\":[")
++        .map_err(|e|e.to_string())?;
++    for (i,&(region,anchors,white,interior)) in configs.iter().enumerate() {
++        if i>0 {write!(out,",").map_err(|e|e.to_string())?;}
++        write!(out,"{{\"region\":{region},\"anchors\":{anchors},\"white\":{white},\"interior\":{interior},\"root\":{}}}",ids[&roots[i]])
++            .map_err(|e|e.to_string())?;
++    }
++    write!(out,"],\"nodes\":[").map_err(|e|e.to_string())?;
++    for (index,(key,raw)) in entries.iter().enumerate() {
++        let config=configs.iter().position(|&(region,anchors,_,interior)|
++            key.region==region && key.anchors==anchors && key.interior==interior)
++            .ok_or_else(||"unknown local frame".to_owned())?;
++        let empty=key.region & !key.white & !key.fills;
++        let mut successors=Vec::new();
++        let (kind,code)=match &builder.nodes[*raw] {
++            LocalNode::Leaf => ("leaf",None),
++            LocalNode::Choose{code,..} => {
++                if key.white_turn {return Err("wrong winning controller".to_owned());}
++                let p=1u64<<*code;
++                let fills=key.fills|p;
++                let white=key.white & !captured::<5,25>(p,key.white,empty & !p);
++                successors.push(LocalKey{white,fills,white_turn:true,..*key});
++                ("choose",Some(*code))
++            },
++            LocalNode::Respond(_) => {
++                if !key.white_turn {return Err("wrong opponent controller".to_owned());}
++                successors.push(LocalKey{white_turn:false,..*key});
++                let connected=flood::<5,25>(key.fills & key.anchors,key.fills);
++                let mut candidates=empty;
++                while candidates!=0 {
++                    let p=candidates & candidates.wrapping_neg();candidates &= !p;
++                    let spaces=empty & !p;
++                    if captured::<5,25>(p,key.fills & !connected,spaces)!=0 {
++                        return Err("winning opponent state allows an interior capture".to_owned());
++                    }
++                    let white=key.white|p;
++                    if neighbors_bits::<5,25>(flood::<5,25>(p,white)) & spaces==0 {continue;}
++                    successors.push(LocalKey{white,white_turn:false,..*key});
++                }
++                ("respond",None)
++            },
++        };
++        let mut children=Vec::new();
++        for successor in &successors {
++            let child=*ids.get(successor).ok_or_else(||format!("missing winning local successor: {successor:?}"))?;
++            if child>=index {return Err("local position dependency is not backward".to_owned());}
++            children.push(child);
++        }
++        let expected=match &builder.nodes[*raw] {
++            LocalNode::Leaf=>Vec::new(),LocalNode::Choose{child,..}=>vec![*child],
++            LocalNode::Respond(children)=>children.clone(),
++        };
++        if successors.iter().map(|key|builder.memo[key].unwrap()).collect::<Vec<_>>()!=expected {
++            return Err("raw program and local successor snapshots disagree".to_owned());
++        }
++        let budget=children.iter().map(|&child|budgets[child]+1).max().unwrap_or(0);
++        budgets.push(budget);
++        if index>0 {write!(out,",").map_err(|e|e.to_string())?;}
++        let to_move=if key.white_turn {"white"}else{"black"};
++        write!(out,"{{\"kind\":\"{kind}\",\"config\":{config},\"white\":{},\"fills\":{},\"to_move\":\"{to_move}\",\"budget\":{budget},\"raw_node\":{raw},\"children\":{children:?}",key.white,key.fills)
++            .map_err(|e|e.to_string())?;
++        if let Some(code)=code {write!(out,",\"code\":{code}").map_err(|e|e.to_string())?;}
++        write!(out,"}}").map_err(|e|e.to_string())?;
++    }
++    writeln!(out,"]}}").map_err(|e|e.to_string())?;
++    out.flush().map_err(|e|e.to_string())?;
++    Ok((entries.len(),roots.len(),builder.memo.len()))
++}
++
++#[derive(Debug)]
++pub(super) struct StaticBuilder {
++    pub nodes: Vec<LocalNode>,
++    ids: HashMap<LocalNode, usize>,
++    memo: HashMap<LocalKey, Option<usize>>,
++    pub witnesses: Vec<StaticWitness>,
++    witness_ids: HashMap<StaticWitness, usize>,
++}
++
++fn flood<const C: usize, const N: usize>(seed: u64, within: u64) -> u64 {
++    let mut reached = seed & within;
++    loop {
++        let next = reached | (neighbors_bits::<C, N>(reached) & within);
++        if next == reached { return reached; }
++        reached = next;
++    }
++}
++
++fn components<const C: usize, const N: usize>(mut remaining: u64) -> Vec<u64> {
++    let mut result = Vec::new();
++    while remaining != 0 {
++        let component = flood::<C, N>(remaining & remaining.wrapping_neg(), remaining);
++        remaining &= !component;
++        result.push(component);
++    }
++    result
++}
++
++fn captured<const C: usize, const N: usize>(p: u64, stones: u64, spaces: u64) -> u64 {
++    let mut adjacent = neighbors_bits::<C, N>(p) & stones;
++    let mut removed = 0;
++    while adjacent != 0 {
++        let chain = flood::<C, N>(adjacent & adjacent.wrapping_neg(), stones);
++        adjacent &= !chain;
++        if neighbors_bits::<C, N>(chain) & spaces == 0 { removed |= chain; }
++    }
++    removed
++}
++
++impl StaticBuilder {
++    pub fn new() -> Self {
++        Self { nodes: vec![LocalNode::Leaf], ids: HashMap::from([(LocalNode::Leaf, 0)]),
++            memo: HashMap::new(), witnesses: Vec::new(), witness_ids: HashMap::new() }
++    }
++
++    fn intern(&mut self, node: LocalNode) -> usize {
++        if let Some(id) = self.ids.get(&node) { return *id; }
++        let id = self.nodes.len();
++        self.ids.insert(node.clone(), id);
++        self.nodes.push(node);
++        id
++    }
++
++    pub fn states(&self) -> usize { self.memo.len() }
++
++    fn solve<const C: usize, const N: usize>(&mut self, key: LocalKey) -> Option<usize> {
++        if let Some(result) = self.memo.get(&key) { return *result; }
++        let empty = key.region & !key.white & !key.fills;
++        let connected = flood::<C, N>(key.fills & key.anchors, key.fills);
++        if key.white == 0 && key.fills & !connected == 0 &&
++            empty & !(key.anchors | neighbors_bits::<C, N>(connected)) == 0 {
++            self.memo.insert(key, Some(0));
++            return Some(0);
++        }
++        let result = if key.white_turn {
++            let pass = self.solve::<C, N>(LocalKey { white_turn: false, ..key });
++            if let Some(pass) = pass {
++                let mut children = vec![pass];
++                let mut candidates = empty;
++                let mut all = true;
++                while candidates != 0 {
++                    let p = candidates & candidates.wrapping_neg();
++                    candidates &= !p;
++                    let spaces = empty & !p;
++                    // A capture is losing before the White suicide test.
++                    if captured::<C, N>(p, key.fills & !connected, spaces) != 0 {
++                        all = false;
++                        break;
++                    }
++                    let white = key.white | p;
++                    if neighbors_bits::<C, N>(flood::<C, N>(p, white)) & spaces == 0 { continue; }
++                    if let Some(child) = self.solve::<C, N>(LocalKey { white, white_turn: false, ..key }) {
++                        children.push(child);
++                    } else { all = false; break; }
++                }
++                if all { Some(self.intern(LocalNode::Respond(children))) } else { None }
++            } else { None }
++        } else {
++            let mut candidates = if key.interior { empty } else {
++                empty & (key.anchors | neighbors_bits::<C, N>(key.fills))
++            };
++            let mut won = None;
++            while candidates != 0 {
++                let p = candidates & candidates.wrapping_neg();
++                candidates &= !p;
++                let fills = key.fills | p;
++                let white = key.white & !captured::<C, N>(p, key.white, empty & !p);
++                let chain = flood::<C, N>(p, fills);
++                let spaces = key.region & !white & !fills;
++                if chain & key.anchors == 0 && neighbors_bits::<C, N>(chain) & spaces == 0 { continue; }
++                if let Some(child) = self.solve::<C, N>(LocalKey { white, fills, white_turn: true, ..key }) {
++                    won = Some(self.intern(LocalNode::Choose { code: p.trailing_zeros() as usize, child }));
++                    break;
++                }
++            }
++            won
++        };
++        self.memo.insert(key, result);
++        result
++    }
++
++    pub fn witness<const C: usize, const N: usize>(&mut self, black: u64, white: u64,
++        interior_limit: u32, region_limit: u32) -> Result<usize, String> {
++        let board = board_mask::<N>();
++        if (black | white) & !board != 0 || black & white != 0 {
++            return Err("invalid static stone masks".to_owned());
++        }
++        let all_regions = components::<C, N>(board & !black);
++        let cores: Vec<_> = components::<C, N>(black).into_iter()
++            .map(|stones| (stones.trailing_zeros() as usize, stones)).collect();
++        let anchors = neighbors_bits::<C, N>(black);
++        let rooms: Vec<_> = all_regions.iter().copied().filter(|r| r & !anchors == 0).collect();
++        for (_, stones) in &cores {
++            let near = neighbors_bits::<C, N>(*stones);
++            if rooms.iter().filter(|room| **room & !near == 0).count() < 2 {
++                return Err("static witness lacks two vital rooms for a Black chain".to_owned());
++            }
++        }
++        let mut regions = Vec::new();
++        for region in all_regions {
++            if region & !anchors == 0 { continue; }
++            if region.count_ones() > region_limit {
++                return Err(format!("static region too large for witness: {}", region.count_ones()));
++            }
++            let anchored = region & anchors;
++            let initial = LocalKey { region, anchors: anchored, white: white & region, fills: 0,
++                white_turn: true, interior: region.count_ones() <= interior_limit };
++            let root = self.solve::<C, N>(initial)
++                .ok_or_else(|| format!("independent local solver rejected region {region}"))?;
++            regions.push(RegionWitness { region, anchors: anchored, white: initial.white,
++                interior: initial.interior, root });
++        }
++        let witness = StaticWitness { cores, rooms, regions };
++        if let Some(id) = self.witness_ids.get(&witness) { return Ok(*id); }
++        let id = self.witnesses.len();
++        self.witness_ids.insert(witness.clone(), id);
++        self.witnesses.push(witness);
++        Ok(id)
++    }
++
++    pub fn write_json(&self, mut out: impl Write) -> io::Result<()> {
++        write!(out, "\"local_nodes\":[")?;
++        for (i, node) in self.nodes.iter().enumerate() {
++            if i != 0 { write!(out, ",")?; }
++            match node {
++                LocalNode::Leaf => write!(out, "{{\"kind\":\"leaf\"}}")?,
++                LocalNode::Choose { code, child } => write!(out,
++                    "{{\"kind\":\"choose\",\"code\":{code},\"children\":[{child}]}}")?,
++                LocalNode::Respond(children) => write!(out,
++                    "{{\"kind\":\"respond\",\"children\":{children:?}}}")?,
++            }
++        }
++        write!(out, "],\"static_witnesses\":[")?;
++        for (i, witness) in self.witnesses.iter().enumerate() {
++            if i != 0 { write!(out, ",")?; }
++            let kind = if witness.regions.is_empty() { "pure" } else { "regions" };
++            write!(out, "{{\"kind\":\"{kind}\",\"cores\":[")?;
++            for (j, (seed, stones)) in witness.cores.iter().enumerate() {
++                if j != 0 { write!(out, ",")?; }
++                write!(out, "{{\"seed\":{seed},\"stones\":{stones}}}")?;
++            }
++            write!(out, "],\"rooms\":{:?},\"regions\":[", witness.rooms)?;
++            for (j, region) in witness.regions.iter().enumerate() {
++                if j != 0 { write!(out, ",")?; }
++                write!(out, "{{\"region\":{},\"anchors\":{},\"white\":{},\"interior\":{},\"root\":{}}}",
++                    region.region, region.anchors, region.white, region.interior, region.root)?;
++            }
++            write!(out, "]}}")?;
++        }
++        write!(out, "]")
++    }
++}
+diff --git a/crates/sanko-search/src/dfpn/drivers.rs b/crates/sanko-search/src/dfpn/drivers.rs
+index a6e6eed..4f35539 100644
+--- a/crates/sanko-search/src/dfpn/drivers.rs
++++ b/crates/sanko-search/src/dfpn/drivers.rs
+@@ -171,6 +171,55 @@ pub fn solve_dfpn<const ROWS: usize, const COLS: usize, const LANES: usize, cons
+     on_solver_thread(move || solve_inner::<ROWS, COLS, LANES, NPOINTS>(&prefix, cfg))
+ }
+ 
++/// Project modification: keep the solved table alive while exporting untrusted
++/// strategy data for a separate verifier. Static claims stay pending obligations.
++pub fn solve_dfpn_with_certificate<const ROWS: usize, const COLS: usize, const LANES: usize, const NPOINTS: usize>(
++    prefix: &[Move<ROWS, COLS>], cfg: DfpnConfig, export_limit: usize,
++) -> super::CertificateExport {
++    solve_dfpn_with_static_certificate::<ROWS,COLS,LANES,NPOINTS>(prefix,cfg,export_limit,false)
++}
++
++/// Export concrete static witnesses as untrusted data for the Lean root checker.
++pub fn solve_dfpn_with_static_certificate<const ROWS: usize, const COLS: usize, const LANES: usize, const NPOINTS: usize>(
++    prefix: &[Move<ROWS, COLS>], cfg: DfpnConfig, export_limit: usize, static_witnesses: bool,
++) -> super::CertificateExport {
++    solve_certificate_candidate::<ROWS,COLS,LANES,NPOINTS>(prefix,cfg,export_limit,static_witnesses,false)
++}
++
++/// Untrusted exact frames and proposed history contracts for independent checking.
++pub fn solve_dfpn_with_history_certificate<const ROWS: usize, const COLS: usize, const LANES: usize, const NPOINTS: usize>(
++    prefix: &[Move<ROWS,COLS>],cfg:DfpnConfig,export_limit:usize,
++) -> super::certificate::CertificateExport {
++    solve_certificate_candidate::<ROWS,COLS,LANES,NPOINTS>(prefix,cfg,export_limit,true,true)
++}
++
++fn solve_certificate_candidate<const ROWS: usize, const COLS: usize, const LANES: usize, const NPOINTS: usize>(
++    prefix: &[Move<ROWS,COLS>],cfg:DfpnConfig,export_limit:usize,static_witnesses:bool,with_frames:bool,
++) -> super::CertificateExport {
++    let prefix = prefix.to_vec();
++    on_solver_thread(move || {
++        assert_supported::<NPOINTS>();
++        let tt = new_table::<NPOINTS>(&cfg, cfg.threads);
++        let sc = StaticCache::new(cfg.static_cache_log_slots, cfg.threads);
++        let search_started = Instant::now();
++        let mut res = search::<ROWS,COLS,LANES,NPOINTS>(&prefix,&tt,&sc,cfg,&Shared::new(cfg.threads),None);
++        let search_seconds = search_started.elapsed().as_secs_f64();
++        eprintln!("initial search winner={:?} seconds={search_seconds}", res.winner);
++        let read_back_started = Instant::now();
++        read_back::<ROWS,COLS,LANES,NPOINTS>(&mut res,&prefix,&tt,&sc,cfg,false);
++        let read_back_seconds = read_back_started.elapsed().as_secs_f64();
++        let quiet = Shared::new(1);
++        let export_cfg = DfpnConfig { threads:1, progress:false, ..cfg };
++        let mut s = Searcher::<ROWS,COLS,LANES,NPOINTS>::new(&prefix,&tt,&sc,export_cfg,&quiet,1);
++        let export_started = Instant::now();
++        let mut result = s.certificate_export(res,&prefix,export_limit,static_witnesses,with_frames);
++        result.export_seconds = export_started.elapsed().as_secs_f64();
++        result.search_seconds = search_seconds;
++        result.read_back_seconds = read_back_seconds;
++        result
++    })
++}
++
+ fn solve_inner<const ROWS: usize, const COLS: usize, const LANES: usize, const NPOINTS: usize>(
+     prefix: &[Move<ROWS, COLS>],
+     cfg: DfpnConfig,

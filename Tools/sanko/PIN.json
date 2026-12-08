@@ -1,0 +1,7 @@
+{
+  "repository": "https://github.com/cookiephone/sanko",
+  "revision": "f5c657d7d6d551c493b719cc6eafe5c0a8ce21e8",
+  "license": "Apache-2.0",
+  "patch": "certificate-export.patch",
+  "trust": "Untrusted producer. Typed static witnesses, local position certificates and root dependencies require independent Lean checking; legacy static nodes remain pending obligations."
+}

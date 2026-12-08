@@ -1,0 +1,189 @@
+{
+  "description": "Actual complete audits on Linux x86-64 with existing caches and 4 threads; generated proof data retained externally, not included in git. These historical audit outputs are evidence, not a replacement for rerunning the proofs.",
+  "boards": [
+    {
+      "board_size": 1,
+      "exit_code": 0,
+      "elapsed_seconds": 69.02555926144123,
+      "peak_aggregate_rss_kib_sampled": 4227788,
+      "rss_sample_period_seconds": 0.5,
+      "samples": 131,
+      "accepted": true,
+      "theorem": "GoFormal.OneByOne.draw",
+      "unconditional": true,
+      "pin": {
+        "trust": "Untrusted producer. Typed static witnesses, local position certificates and root dependencies require independent Lean checking; legacy static nodes remain pending obligations.",
+        "rust_toolchain": "1.89.0",
+        "revision": "f5c657d7d6d551c493b719cc6eafe5c0a8ce21e8",
+        "repository": "https://github.com/cookiephone/sanko",
+        "patch_sha256": "1fea00ec95a7ceff2fe51620f9837305d7843f124a98cfc42366d94a180e4d16",
+        "patch": "certificate-export.patch",
+        "mathlib_revision": "9a422c5b432b4aff2bbb4f8c6a3dd49f0c778e52",
+        "license": "Apache-2.0",
+        "lean_toolchain": "leanprover/lean4:v4.37.0-rc1",
+        "audit_protocol": "raw-root-full-audit-v1"
+      },
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound",
+        "ImportedRoots.audit_root_checked._native.native_decide.ax_1",
+        "ImportedRoots.audit_white_root_checked._native.native_decide.ax_1"
+      ],
+      "certificate": {
+        "sha256": "a7d5cc81d89fc9c81fb22d64ce6a53e2e27b67f78c8b9a9f3b0270165bdf2b3c",
+        "bytes": 453
+      },
+      "final_source": {
+        "sha256": "97a16820c4b78a0fe563469bf9108c08aa1d28d01d173e3225661974d39d1a0c",
+        "bytes": 366
+      },
+      "final_artifact": {
+        "sha256": "37d6f58e64a031a2ce298ad71324eb5f0f2737df7d18802b34de519da43faf51",
+        "bytes": 13536
+      },
+      "black_certificate_counts": {
+        "nodes": 3,
+        "leaves": 0
+      },
+      "white_certificate_counts": {
+        "nodes": 3,
+        "leaves": 0
+      },
+      "white_bound": "checked White strategy"
+    },
+    {
+      "board_size": 2,
+      "exit_code": 0,
+      "elapsed_seconds": 41.727696790825576,
+      "peak_aggregate_rss_kib_sampled": 4138684,
+      "rss_sample_period_seconds": 0.5,
+      "samples": 81,
+      "accepted": true,
+      "theorem": "GoFormal.TwoByTwo.draw",
+      "unconditional": true,
+      "pin": {
+        "trust": "Untrusted producer. Typed static witnesses, local position certificates and root dependencies require independent Lean checking; legacy static nodes remain pending obligations.",
+        "rust_toolchain": "1.89.0",
+        "revision": "f5c657d7d6d551c493b719cc6eafe5c0a8ce21e8",
+        "repository": "https://github.com/cookiephone/sanko",
+        "patch_sha256": "1fea00ec95a7ceff2fe51620f9837305d7843f124a98cfc42366d94a180e4d16",
+        "patch": "certificate-export.patch",
+        "mathlib_revision": "9a422c5b432b4aff2bbb4f8c6a3dd49f0c778e52",
+        "license": "Apache-2.0",
+        "lean_toolchain": "leanprover/lean4:v4.37.0-rc1",
+        "audit_protocol": "raw-root-full-audit-v1"
+      },
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound",
+        "ImportedRoots.audit_root_checked._native.native_decide.ax_1",
+        "ImportedRoots.audit_white_root_checked._native.native_decide.ax_1",
+        "GoFormal.ImportedRoots.pure_valid_0._native.native_decide.ax_1\u271d"
+      ],
+      "certificate": {
+        "sha256": "6cbefd8a01f43972201dcc251ed2ed48499d2090595e70209993e9286519eedf",
+        "bytes": 1502
+      },
+      "final_source": {
+        "sha256": "069bd0f7de8ca4fdce331da929956bbad9685811480f1f70263bd4e34c0cfb66",
+        "bytes": 366
+      },
+      "final_artifact": {
+        "sha256": "1da8861d3fda2d7c9c8bc93ba52dba6fda2e42711fe505ff0341c8b26bf58ff5",
+        "bytes": 14120
+      },
+      "black_certificate_counts": {
+        "nodes": 19,
+        "leaves": 1
+      },
+      "white_certificate_counts": {
+        "nodes": 40,
+        "leaves": 0
+      },
+      "white_bound": "checked White strategy"
+    },
+    {
+      "board_size": 3,
+      "exit_code": 0,
+      "elapsed_seconds": 68.08070058329031,
+      "peak_aggregate_rss_kib_sampled": 4289160,
+      "rss_sample_period_seconds": 0.5,
+      "samples": 132,
+      "accepted": true,
+      "theorem": "GoFormal.ThreeByThree.draw",
+      "unconditional": true,
+      "pin": {
+        "trust": "Untrusted producer. Typed static witnesses, local position certificates and root dependencies require independent Lean checking; legacy static nodes remain pending obligations.",
+        "rust_toolchain": "1.89.0",
+        "revision": "f5c657d7d6d551c493b719cc6eafe5c0a8ce21e8",
+        "repository": "https://github.com/cookiephone/sanko",
+        "patch_sha256": "1fea00ec95a7ceff2fe51620f9837305d7843f124a98cfc42366d94a180e4d16",
+        "patch": "certificate-export.patch",
+        "mathlib_revision": "9a422c5b432b4aff2bbb4f8c6a3dd49f0c778e52",
+        "license": "Apache-2.0",
+        "lean_toolchain": "leanprover/lean4:v4.37.0-rc1",
+        "audit_protocol": "raw-root-full-audit-v1"
+      },
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound",
+        "ImportedRoots.audit_root_checked._native.native_decide.ax_1",
+        "GoFormal.ImportedRoots.pure_valid_0._native.native_decide.ax_1\u271d",
+        "GoFormal.ImportedRoots.pure_valid_1._native.native_decide.ax_1\u271d",
+        "GoFormal.ImportedRoots.pure_valid_10._native.native_decide.ax_1\u271d",
+        "GoFormal.ImportedRoots.pure_valid_11._native.native_decide.ax_1\u271d",
+        "GoFormal.ImportedRoots.pure_valid_12._native.native_decide.ax_1\u271d",
+        "GoFormal.ImportedRoots.pure_valid_13._native.native_decide.ax_1\u271d",
+        "GoFormal.ImportedRoots.pure_valid_14._native.native_decide.ax_1\u271d",
+        "GoFormal.ImportedRoots.pure_valid_15._native.native_decide.ax_1\u271d",
+        "GoFormal.ImportedRoots.pure_valid_16._native.native_decide.ax_1\u271d",
+        "GoFormal.ImportedRoots.pure_valid_17._native.native_decide.ax_1\u271d",
+        "GoFormal.ImportedRoots.pure_valid_18._native.native_decide.ax_1\u271d",
+        "GoFormal.ImportedRoots.pure_valid_19._native.native_decide.ax_1\u271d",
+        "GoFormal.ImportedRoots.pure_valid_2._native.native_decide.ax_1\u271d",
+        "GoFormal.ImportedRoots.pure_valid_20._native.native_decide.ax_1\u271d",
+        "GoFormal.ImportedRoots.pure_valid_21._native.native_decide.ax_1\u271d",
+        "GoFormal.ImportedRoots.pure_valid_22._native.native_decide.ax_1\u271d",
+        "GoFormal.ImportedRoots.pure_valid_23._native.native_decide.ax_1\u271d",
+        "GoFormal.ImportedRoots.pure_valid_24._native.native_decide.ax_1\u271d",
+        "GoFormal.ImportedRoots.pure_valid_25._native.native_decide.ax_1\u271d",
+        "GoFormal.ImportedRoots.pure_valid_26._native.native_decide.ax_1\u271d",
+        "GoFormal.ImportedRoots.pure_valid_27._native.native_decide.ax_1\u271d",
+        "GoFormal.ImportedRoots.pure_valid_28._native.native_decide.ax_1\u271d",
+        "GoFormal.ImportedRoots.pure_valid_29._native.native_decide.ax_1\u271d",
+        "GoFormal.ImportedRoots.pure_valid_3._native.native_decide.ax_1\u271d",
+        "GoFormal.ImportedRoots.pure_valid_30._native.native_decide.ax_1\u271d",
+        "GoFormal.ImportedRoots.pure_valid_4._native.native_decide.ax_1\u271d",
+        "GoFormal.ImportedRoots.pure_valid_5._native.native_decide.ax_1\u271d",
+        "GoFormal.ImportedRoots.pure_valid_6._native.native_decide.ax_1\u271d",
+        "GoFormal.ImportedRoots.pure_valid_7._native.native_decide.ax_1\u271d",
+        "GoFormal.ImportedRoots.pure_valid_8._native.native_decide.ax_1\u271d",
+        "GoFormal.ImportedRoots.pure_valid_9._native.native_decide.ax_1\u271d"
+      ],
+      "certificate": {
+        "sha256": "8874620ea042b3fd6eb558eefdd9d21afb365cf4fcf2b126101aa3793030c2cf",
+        "bytes": 17803
+      },
+      "final_source": {
+        "sha256": "760f90909066d1fc9fae0c236328f7df70d098848fe2ee355f7542563ae9c465",
+        "bytes": 374
+      },
+      "final_artifact": {
+        "sha256": "e4426b4a918cac0a0cf0f6bfd63ce64526a7a9bae68a5fbac367f0973c8b2338",
+        "bytes": 19560
+      },
+      "black_certificate_counts": {
+        "nodes": 226,
+        "leaves": 31
+      },
+      "white_certificate_counts": null,
+      "white_bound": "area bound"
+    }
+  ],
+  "accepted_proof_archive_sha256": "01b2f5aa949e46ea757b6c53d9f1042b7a67c24fdffec428c9e7eb2ec863cb99",
+  "accepted_proof_archive_bytes": 6302440,
+  "retention_at_measurement": "OD private-30d persistent storage"
+}

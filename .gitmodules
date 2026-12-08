@@ -1,0 +1,3 @@
+[submodule "vendor/sanko"]
+	path = vendor/sanko
+	url = https://github.com/cookiephone/sanko.git
