@@ -1,0 +1,39 @@
+{
+  "report_sha256": "56e0d6b1f9456cd99d684460ac24af88416914573b6558b12e9f842b0ce48a1d",
+  "scope": "Storage-level deduplication of four independently compiled overlapping 1x1 proof identities; no new final-theorem audit in this test",
+  "result": {
+    "status": "passed",
+    "hosts": [
+      "36185.od",
+      "17221.od"
+    ],
+    "scope": "Storage-level deduplication of four independently compiled overlapping 1x1 proof identities; no new final-theorem audit in this test",
+    "duplicates": [
+      {
+        "receipt": "e6533b5f03c67ec172c865eefecb05fc5b4efcb3b7c79d88696e595636c24451.proof.json",
+        "module": "project/GoFormal/AuditBlackRange_3_1.lean",
+        "same_compiled_payloads": true,
+        "existing_bundle_preserved": true
+      },
+      {
+        "receipt": "944f6321c403950f71b46176822d25fabfb990b1bb516a011301125fd12a0984.proof.json",
+        "module": "project/GoFormal/AuditBlackRange_1_1.lean",
+        "same_compiled_payloads": true,
+        "existing_bundle_preserved": true
+      },
+      {
+        "receipt": "2c461e8ce16c98ecb0f38144579f07cf5349630d30d50d44f387dc513f06cbaf.proof.json",
+        "module": "project/GoFormal/AuditWhiteRange_3_1.lean",
+        "same_compiled_payloads": true,
+        "existing_bundle_preserved": true
+      },
+      {
+        "receipt": "59b44cc7e8f4c4541e47d462b067fe1cc7e5585ee6ce5e76fb30f3a45268c277.proof.json",
+        "module": "project/GoFormal/AuditWhiteRange_1_1.lean",
+        "same_compiled_payloads": true,
+        "existing_bundle_preserved": true
+      }
+    ],
+    "unique_proof_receipts": 8
+  }
+}

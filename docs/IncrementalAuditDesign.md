@@ -391,3 +391,13 @@ Complete accepted runs also report the exact bytes of generated proof/data
 modules before retaining them; this excludes reusable packages and external
 stores. Acceptance of this final retention report is part of the next complete
 fresh-clone test, not the selected-node v65 test.
+
+## Independently computed overlap (v66)
+
+Four Black/White 1×1 node ranges had been compiled independently on both
+36185.od and 17221.od. The storage test verified equal source-bound identities
+and equal referenced compiled payloads, retained one existing receipt per
+identity, and kept exactly eight distinct receipts for the complete work. This
+is a storage-level overlap test; the separate v60 run establishes the complete
+1×1 cross-host theorem assembly. No new final theorem was checked by v66.
+See `evidence/incremental-proof-overlap-v66.json`.

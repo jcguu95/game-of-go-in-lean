@@ -93,6 +93,7 @@ where
       ("completed", toJson completed), ("total", toJson total),
       ("elapsed_ms", toJson elapsed), ("eta", toJson eta),
       ("full_proof_accepted", toJson false)])
+    writeProgress ctx.progress ctx.options s!"✅ proof batch committed: {batch.name}" stamp
     IO.println s!"🕒 {stamp} ✅ proof obligations {completed}/{total} ({pct / 10}.{pct % 10}%); ETA={eta}"
     (← IO.getStdout).flush
 

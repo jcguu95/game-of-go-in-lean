@@ -33,14 +33,20 @@ def main : IO Unit := do
   ensure (json.getObjValD "root_proof_accepted" == toJson false &&
     json.getObjValD "assigned_obligation_total" == toJson (2 : Nat) &&
     json.getObjValD "exact_node_total" == toJson (4 : Nat)) "Partial node inventory was misleading"
-  finishProgress {options with proofPhase := some "nodes"} false
+  progress.modify fun state => {state with nodePosition := 1}
+  writeProgress progress {options with proofPhase := some "nodes"} "batch committed" (← timestamp)
+  let committed ← jsonFile (work / "audit-state.json")
+  ensure (committed.getObjValD "exact_nodes_checked" == toJson (1 : Nat)) "Committed counters were stale without a terminal print"
+  progress.modify fun state => {state with nodePosition := 2}
+  finishProgress progress {options with proofPhase := some "nodes"} false
   let final ← jsonFile (work / "audit-state.json")
   ensure (final.getObjValD "root_proof_accepted" == toJson false &&
     final.getObjValD "full_proof_accepted" == toJson false &&
     final.getObjValD "assigned_obligation_total" == toJson (2 : Nat) &&
-    final.getObjValD "exact_node_total" == toJson (4 : Nat)) "Final partial status lost its measured inventory"
+    final.getObjValD "exact_node_total" == toJson (4 : Nat) &&
+    final.getObjValD "exact_nodes_checked" == toJson (2 : Nat)) "Final partial status lost its measured inventory"
   let rejected ← try
-    finishProgress options true
+    finishProgress progress options true
     pure false
   catch _ => pure true
   ensure rejected "A partial assignment was marked fully accepted"

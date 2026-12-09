@@ -317,7 +317,7 @@ def full (options : Options) (pin : Json) : IO Unit := do
         ("phase", toJson phase), ("partition_index", toJson options.partitionIndex),
         ("partition_count", toJson options.partitionCount),
         ("generated_inputs", data), ("white_generated_inputs", whiteData)])
-      finishProgress options false
+      finishProgress ctx.progress options false
       IO.println "✅ ASSIGNED PROOFS COMPILED; FINAL THEOREM NOT ACCEPTED. Run without assignment flags using the merged proof store to assemble/check the complete theorem."
       lock.flush
       return
@@ -343,7 +343,7 @@ def full (options : Options) (pin : Json) : IO Unit := do
       ("final_source", ← identity finalSource), ("final_artifact", ← identity finalArtifact),
       ("dependency_sources", ← fingerprint sourcePaths), ("proof_context", toJson project.toString)]
     atomicJson (options.work / "audit-report.json") report
-    finishProgress options true
+    finishProgress ctx.progress options true
     -- Discarding is opt-in and occurs only after the final Lean proof and axiom
     -- checks succeeded. Interrupted runs retain every completed checkpoint.
     atomicJson (options.work / "proof-storage-report.json") (← ProofRetention.apply options project)

@@ -27,6 +27,23 @@ def timestamp : IO String := do
   let now ← Std.Time.Timestamp.now
   return toString (Std.Time.DateTime.ofTimestampWithZone now Std.Time.TimeZone.UTC)
 
+/-- Commit current measured counts without adding another terminal progress tree. -/
+def writeProgress (progress : Progress) (options : Options) (event stamp : String) : IO Unit := do
+  let state ← progress.get
+  if ← options.work.pathExists then
+    atomicJson (options.work / "audit-state.json") (Json.mkObj [
+      ("timestamp_utc", toJson stamp), ("event", toJson event), ("phase", toJson state.phase),
+      ("nodes", toJson state.nodes), ("leaf_witnesses", toJson state.leaves),
+      ("raw_terminal_nodes", toJson state.terminalNodes), ("raw_cut_nodes", toJson state.cutNodes),
+      ("leaf_declarations_processed", toJson state.position),
+      ("local_leaf_proofs_accepted", toJson state.leafProofsAccepted),
+      ("exact_node_total", toJson state.exactNodes), ("exact_nodes_checked", toJson state.nodePosition),
+      ("assigned_obligation_total", toJson state.assignedObligations),
+      ("partial_proof_phase", toJson options.proofPhase),
+      ("root_proof_accepted", toJson (options.proofPhase.isNone && state.rootAccepted)),
+      ("full_proof_accepted", toJson false)])
+
+
 def showProgress (progress : Progress) (options : Options) (event : String := "")
     (force := true) : IO Unit := do
   let now ← IO.monoMsNow
@@ -68,29 +85,22 @@ def showProgress (progress : Progress) (options : Options) (event : String := ""
   IO.println ("└─ 📜 final theorem + axioms: " ++ if state.failed then "❌ failed"
     else if options.proofPhase.isSome then "not checked (partial assignment)" else "acceptance pending")
   (← IO.getStdout).flush
-  if ← options.work.pathExists then
-    atomicJson (options.work / "audit-state.json") (Json.mkObj [
-      ("timestamp_utc", toJson stamp), ("event", toJson event), ("phase", toJson state.phase),
-      ("nodes", toJson state.nodes), ("leaf_witnesses", toJson state.leaves),
-      ("raw_terminal_nodes", toJson state.terminalNodes), ("raw_cut_nodes", toJson state.cutNodes),
-      ("leaf_declarations_processed", toJson state.position),
-      ("local_leaf_proofs_accepted", toJson state.leafProofsAccepted),
-      ("exact_node_total", toJson state.exactNodes), ("exact_nodes_checked", toJson state.nodePosition),
-      ("assigned_obligation_total", toJson state.assignedObligations),
-      ("partial_proof_phase", toJson options.proofPhase),
-      ("root_proof_accepted", toJson (options.proofPhase.isNone && state.rootAccepted)),
-      ("full_proof_accepted", toJson false)])
+  writeProgress progress options event stamp
 
 /-- Preserve the final measured inventory instead of replacing progress with a
 minimal success marker. This is status metadata, never a substitute for proof. -/
-def finishProgress (options : Options) (accepted : Bool) : IO Unit := do
+def finishProgress (progress : Progress) (options : Options) (accepted : Bool) : IO Unit := do
   ensure (!accepted || options.proofPhase.isNone) "A partial assignment cannot accept a final theorem"
   let path := options.work / "audit-state.json"
   let previous ← if ← path.pathExists then jsonFile path else pure (Json.mkObj [])
+  let state ← progress.get
   let updates := [
     ("timestamp_utc", toJson (← timestamp)),
     ("phase", toJson (if accepted then "complete" else "partial-complete")),
     ("partial_proof_phase", toJson options.proofPhase),
+    ("leaf_declarations_processed", toJson state.position),
+    ("exact_nodes_checked", toJson state.nodePosition),
+    ("assigned_obligation_total", toJson state.assignedObligations),
     ("root_proof_accepted", toJson accepted),
     ("full_proof_accepted", toJson accepted),
     ("assigned_proofs_compiled", toJson options.proofPhase.isSome)]
