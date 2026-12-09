@@ -4,9 +4,15 @@ This is an implementation design and status record. The acceptance target remain
 1×1, 2×2, 3×3 and 4×4 theorems through the public `lake run audit FILE THEOREM`
 entry. The incremental public entry passed 1×1–3×3 on 26287.od in
 `verify-incremental-v28`; 4×4 remains under test. Real public-entry interruption/resume and two-host 1×1 assembly have passed.
-A fresh clone of published commit `fa32168` passed 1×1–3×3 using frozen Rust
-inputs. Complete 4×4 acceptance and fresh-clone acceptance of the latest
-controller remain incomplete.
+A fresh clone of implementation commit `69c727b` passed all three complete
+public audits using frozen Rust inputs, including final theorem/axiom checks,
+storage reports, and terminal progress. See
+[the verified v69 report](../evidence/incremental-fresh-clone-v69.json).
+Complete 4×4 acceptance remains incomplete.
+
+The implementation history below records earlier test boundaries. For current
+public-entry acceptance, see the evidence-linked sections at the end of this
+document and the v69 report above; earlier pending statements are historical.
 
 ## Proof boundary
 
@@ -112,7 +118,7 @@ import the complete Go theory. The distributed worker scheduler is not integrate
 No cross-machine resume claim is made
 until interruption, merge, corruption and fresh-clone tests have passed.
 
-## Independent workers and portable proof storage (implementation under test)
+## Independent workers and portable proof storage (initial implementation history)
 
 `--workers` bounds independent proof children; `--jobs` remains the thread budget
 per child. The scheduler uses bounded waves and commits each completed proof
