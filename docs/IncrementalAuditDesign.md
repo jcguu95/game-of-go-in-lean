@@ -3,8 +3,10 @@
 This is an implementation design and status record. The acceptance target remains a complete audit of the final
 1×1, 2×2, 3×3 and 4×4 theorems through the public `lake run audit FILE THEOREM`
 entry. The incremental public entry passed 1×1–3×3 on 26287.od in
-`verify-incremental-v28`; 4×4 remains under test. Full-scope distributed,
-interruption and fresh-clone acceptance remains incomplete.
+`verify-incremental-v28`; 4×4 remains under test. Real public-entry interruption/resume and two-host 1×1 assembly have passed.
+A fresh clone of published commit `fa32168` passed 1×1–3×3 using frozen Rust
+inputs. Complete 4×4 acceptance and fresh-clone acceptance of the latest
+controller remain incomplete.
 
 ## Proof boundary
 
@@ -262,5 +264,83 @@ name before a later existence check. The sampler now matches only the original
 `noFileOrDirectory` error and rethrows other I/O errors. The concurrent
 2,000-write/rename regression test and the public audits passed. Dependency
 preparation now explicitly builds ExpansionCheckpoint before launching the
-exact-state expansion child. Cross-host assembly, complete 4×4 acceptance, and
-a fresh published-clone audit are still pending.
+exact-state expansion child. The later v52 fresh-clone run and v60 cross-host assembly passed at the scopes
+described below. Complete 4×4 acceptance remains pending.
+
+## Public partial assignments (same-host and two-host 1×1 accepted)
+
+The public entry now accepts `--proof-phase leaves|nodes`, optional
+`--proof-side black|white`, `--partition-index I --partition-count N`, and
+repeatable `--unit-ordinal I`. An ordinal is zero-based within the selected
+side/phase; it selects its enclosing proof batch, so additional obligations in
+that bounded batch are checked. Batch index modulo partition count assigns each
+batch to one partition. All workers must use the same frozen input, code, and
+`--batch-units` value. The per-side/phase work manifest binds the generated proof
+sources and complete dependency keys, storing compact key digests rather than
+repeating full inventories. This is separate from packed transport unit IDs.
+
+A leaf worker stops before exact-state expansion. A node worker first obtains
+the leaf proof dependencies, then checks only assigned node ranges. Every
+partial worker requires `--proof-store`; it reports `status: partial` and never
+accepts a final game theorem. Shared/fetched, content-addressed proof bundles
+allow a subsequent unassigned run to restore compiled ranges, build anything
+missing, and import/check the complete final theorem and its axioms. Local
+success reports do not replace those imports. The v60 test below accepted two-host assembly for 1×1. This establishes proof
+bundle portability at that scope; it does not establish large-board scaling
+or complete 4×4 acceptance.
+
+The v56 acceptance run compiled the public controller, checked partition coverage
+and disjointness, duplicate ordinal selection, invalid ordinal rejection, and
+empty partitions. Two separate 1×1 workspaces compiled disjoint Black/White node
+ranges. An unassigned third workspace restored eight proof bundles and accepted
+the unconditional 1×1 theorem and its axioms. Both partitions had identical
+source-bound manifest identities. See `evidence/incremental-proof-assignments-v56.json`.
+
+## Fresh published clone (v52)
+
+A clean clone of published core commit `fa32168432839b1f28e3053f1fe98cf10ea34578`
+was verified before linking an existing OD Lean/Mathlib installation. Separate
+fresh workspaces accepted the unconditional 1×1, 2×2 and 3×3 final theorems and
+their axiom reports through the public entry. Elapsed public-command times were
+112.624, 129.638 and 391.419 seconds. These measurements include workspace
+preparation with a warm SDK/cache and use hash-verified frozen Rust inputs;
+they exclude Rust search and installation. They are not a fresh acceptance of
+subsequent source changes. See `evidence/incremental-fresh-clone-v52.json`.
+
+## Actual public interruption and selected leaf (v59)
+
+A real public 1×1 audit was interrupted with process-group SIGINT after its
+first proof batch committed. It returned in 0.064 seconds after the signal.
+The identical command and workspace resumed in 47.555 seconds, accepted the
+unconditional theorem and axiom report, and retained the first proof receipt
+byte for byte. This is an actual public-entry test, beyond the earlier v46
+expansion fixture.
+
+A separate public 3×3 leaf worker selected ordinal 13 with `--batch-units 1`.
+It compiled exactly `AuditBlackLeafBatch_13_1` in 74.083 seconds, including
+workspace preparation. Its report remained partial and did not accept the
+3×3 final theorem. This time is not a per-leaf steady-state benchmark.
+See `evidence/incremental-public-interrupt-v59.json`.
+
+## Two-host assembly and duplicate import (v60)
+
+36185.od and 17221.od compiled disjoint Black/White 1×1 node partitions with
+identical per-side manifest identities. A 120 KiB, SHA256-verified archive
+transferred the second host's proof bundles. The coordinator verified exact
+coverage and disjointness, imported the archive twice, and checked duplicate
+files for byte equality. A new unassigned public audit then restored all eight
+proof bundles and accepted the unconditional 1×1 final theorem and its axiom
+report in 92.604 seconds. The axiom inventory includes the accepted
+`native_decide` dependencies; no ordinary success receipt replaces an import.
+This test does not establish corruption recovery for this cross-host case or
+linear parallel speedup. See `evidence/incremental-crosshost-assembly-v60.json`.
+
+## Partial-progress reporting (v61)
+
+The public controller and targeted Lean regression tests compiled on 36185.od.
+Partial workers use assigned obligation counts instead of global witness ordinals
+as completion counts, and their JSON and terminal display never claim a root or
+final theorem accepted. Tests covered a selected leaf (1/1), selected exact-state
+nodes (2/2), and unchanged global ordinal handling for full audits. This targeted
+check is not a fresh full-board acceptance of the changed controller.
+See `evidence/incremental-partial-progress-v61.json`.

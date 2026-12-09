@@ -17,7 +17,7 @@ def main (args : List String) : IO UInt32 := do
       return 0
     | _ => pure ()
     if args.contains "--help" then
-      IO.println "lake run audit GoFormal/FiveByFiveDraw.lean GoFormal.FiveByFive.draw [--plan|--status] [--workers N --jobs N --batch-units N --proof-store PATH --dataset-dir PATH --input-catalog PATH --fetch-command CMD --fetch-arg ARG --proof-storage retain|temporary --memory-gib N --disk-gib N --hours N --work-dir PATH]"
+      IO.println "lake run audit GoFormal/FiveByFiveDraw.lean GoFormal.FiveByFive.draw [--plan|--status] [--proof-phase leaves|nodes --proof-side black|white --partition-index I --partition-count N --unit-ordinal I] [--workers N --jobs N --batch-units N --proof-store PATH --dataset-dir PATH --input-catalog PATH --fetch-command CMD --fetch-arg ARG --proof-storage retain|temporary --memory-gib N --disk-gib N --hours N --work-dir PATH]"
       return 0
     let options ← parse args
     let pin ← manifest options

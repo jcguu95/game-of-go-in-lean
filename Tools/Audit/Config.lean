@@ -34,6 +34,13 @@ structure Options where
   workers : Nat := 1
   /-- Shared, content-addressed proof artifacts. Data and checker identities bind reuse. -/
   proofStore : Option FilePath := none
+  /-- Partial workers check one obligation class; only an unassigned run assembles the theorem. -/
+  proofPhase : Option String := none
+  proofSide : Option String := none
+  partitionIndex : Nat := 0
+  partitionCount : Nat := 1
+  /-- Zero-based ordinals within each side and phase. A bounded enclosing batch is checked. -/
+  unitOrdinals : Array Nat := #[]
   /-- Frozen untrusted producer inputs for cross-machine reuse. Defaults to a
   datasets subdirectory when an explicit proof store is selected. -/
   datasetDir : Option FilePath := none
@@ -74,12 +81,28 @@ private def positive (value : String) : IO Nat := do
   ensure (n > 0) "Resource limits must be positive"
   return n
 
+private def nonnegative (value : String) : IO Nat := do
+  let some n := value.toNat? | throw (IO.userError s!"Expected nonnegative integer, got {value}")
+  return n
+
 private partial def parseFlags (options : Options) : List String → IO Options
   | [] => pure options
   | "--repo-dir" :: value :: rest => parseFlags {options with repo := value} rest
   | "--work-dir" :: value :: rest => parseFlags {options with work := value} rest
   | "--jobs" :: value :: rest => do parseFlags {options with jobs := ← positive value} rest
   | "--workers" :: value :: rest => do parseFlags {options with workers := ← positive value} rest
+  | "--proof-phase" :: value :: rest => do
+      ensure (value == "leaves" || value == "nodes") "Proof phase must be leaves or nodes"
+      parseFlags {options with proofPhase := some value} rest
+  | "--proof-side" :: value :: rest => do
+      ensure (value == "black" || value == "white") "Proof side must be black or white"
+      parseFlags {options with proofSide := some (if value == "black" then "Black" else "White")} rest
+  | "--partition-index" :: value :: rest => do
+      parseFlags {options with partitionIndex := ← nonnegative value} rest
+  | "--partition-count" :: value :: rest => do
+      parseFlags {options with partitionCount := ← positive value} rest
+  | "--unit-ordinal" :: value :: rest => do
+      parseFlags {options with unitOrdinals := options.unitOrdinals.push (← nonnegative value)} rest
   | "--proof-store" :: value :: rest => parseFlags {options with proofStore := some value} rest
   | "--dataset-dir" :: value :: rest => parseFlags {options with datasetDir := some value} rest
   | "--input-catalog" :: value :: rest => parseFlags {options with inputCatalog := some value} rest
@@ -131,6 +154,12 @@ def parse (args : List String) : IO Options := do
     ("GO_FORMAL_AUDIT_DISK_GIB", "--disk-gib"), ("GO_FORMAL_AUDIT_HOURS", "--hours")] do
     if let some value ← IO.getEnv key then options ← parseFlags options [flag, value]
   options ← parseFlags options flags
+  ensure (options.partitionIndex < options.partitionCount) "Partition index must be smaller than partition count"
+  ensure (options.proofPhase.isSome || (options.partitionCount == 1 && options.partitionIndex == 0 && options.unitOrdinals.isEmpty && options.proofSide.isNone))
+    "Partition and ordinal selection require --proof-phase"
+  if options.proofPhase.isSome then
+    ensure (options.size < 5) "Partial proof assignments currently support 1x1-4x4"
+    ensure options.proofStore.isSome "Partial workers require --proof-store for proof assembly"
   let current ← IO.currentDir
   let repo ← IO.FS.realPath (if options.repo.isAbsolute then options.repo else current / options.repo)
   let work ← canonical ((if options.work.isAbsolute then options.work else current / options.work).normalize)
@@ -169,6 +198,10 @@ def resourcePlan (options : Options) (pin : Json) : Json := Json.mkObj [
   ("execute", toJson (options.mode == "full")), ("theorem", toJson options.theoremName),
   ("workspace", toJson options.work.toString), ("pin", pin), ("jobs", toJson options.jobs),
   ("independent_proof_workers", toJson options.workers),
+  ("partial_proof_phase", toJson options.proofPhase), ("partial_proof_side", toJson options.proofSide),
+  ("partition_index", toJson options.partitionIndex), ("partition_count", toJson options.partitionCount),
+  ("unit_ordinals", toJson options.unitOrdinals),
+  ("assignment_note", toJson "Partitions assign immutable proof batches by index modulo partition count, separately for each side/phase. Ordinals select enclosing batches, so additional obligations can be checked. Partial workers never accept the final theorem; rerun without assignment flags using the same proof store to import/check all modules and assemble it."),
   ("proof_store", toJson (options.proofStore.map FilePath.toString)),
   ("untrusted_input_catalog", toJson (options.inputCatalog.map FilePath.toString)),
   ("fetch_command", toJson options.fetchCommand),

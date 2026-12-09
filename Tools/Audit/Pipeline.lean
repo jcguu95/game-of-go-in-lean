@@ -310,6 +310,19 @@ def full (options : Options) (pin : Json) : IO Unit := do
         (lake ++ #["env", "lean", s!"-j{options.jobs}", "-o", whiteArtifact.toString, "GoFormal/AuditWhiteRoot.lean"])
         project #[whiteArtifact] (sourcePaths.push whiteSource)
       finalInputs := (finalInputs.push whiteSource).push whiteArtifact
+    if let some phase := options.proofPhase then
+      atomicJson (options.work / "audit-report.json") (Json.mkObj [
+        ("status", toJson "partial"), ("theorem", toJson options.theoremName),
+        ("unconditional", toJson false), ("full_proof_accepted", toJson false),
+        ("phase", toJson phase), ("partition_index", toJson options.partitionIndex),
+        ("partition_count", toJson options.partitionCount),
+        ("generated_inputs", data), ("white_generated_inputs", whiteData)])
+      atomicJson (options.work / "audit-state.json") (Json.mkObj [
+        ("timestamp_utc", toJson (← timestamp)), ("full_proof_accepted", toJson false),
+        ("assigned_proofs_compiled", toJson true)])
+      IO.println "✅ ASSIGNED PROOFS COMPILED; FINAL THEOREM NOT ACCEPTED. Run without assignment flags using the merged proof store to assemble/check the complete theorem."
+      lock.flush
+      return
     let sharedSource := options.repo / "GoFormal/SquareBoardDraw.lean"
     IO.FS.writeFile (project / "GoFormal/SquareBoardDraw.lean") (← IO.FS.readFile sharedSource)
     if options.moduleName != "SquareBoardDraw" then

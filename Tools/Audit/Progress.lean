@@ -15,6 +15,7 @@ structure ProgressState where
   position : Nat := 0
   exactNodes : Option Nat := none
   nodePosition : Nat := 0
+  assignedObligations : Option Nat := none
   leafProofsAccepted : Bool := false
   leavesProcessed : Bool := false
   rootAccepted : Bool := false
@@ -41,27 +42,31 @@ def showProgress (progress : Progress) (options : Options) (event : String := ""
   if let some terminals := state.terminalNodes then
     IO.println s!"├─ 🌿 raw terminal nodes: {terminals}; cut occurrences: {state.cutNodes.getD 0} (may reuse witnesses)"
   if state.phase == "leaves" then
-    let total := state.leaves.getD 0
+    let total := state.assignedObligations.getD (state.leaves.getD 0)
     let pct := if total == 0 then 1000 else state.position * 1000 / total
     let eta := if state.position == 0 then "unknown (waiting for measured rate)"
       else s!"~{(total - state.position) * elapsed / state.position / 1000}s, extrapolated"
-    IO.println s!"├─ 🍃 checking leaf declarations: {state.position}/{total} ({pct / 10}.{pct % 10}%); ETA={eta}"
+    let label := if state.assignedObligations.isSome then "assigned leaf obligations" else "leaf declarations"
+    IO.println s!"├─ 🍃 checking {label}: {state.position}/{total} ({pct / 10}.{pct % 10}%); ETA={eta}"
   else
     IO.println ("├─ 🍃 leaves: " ++ if state.leafProofsAccepted then
       "✅ local witness proofs compiled" else if state.leavesProcessed then
       "✅ declarations processed; whole artifact acceptance pending" else "⏳ pending")
   if state.phase == "unit-nodes" then
-    let total := state.exactNodes.getD 0
+    let total := state.assignedObligations.getD (state.exactNodes.getD 0)
     let pct := if total == 0 then 1000 else state.nodePosition * 1000 / total
     let eta := if state.nodePosition == 0 then "unknown (waiting for measured rate)"
       else s!"~{(total - state.nodePosition) * elapsed / state.nodePosition / 1000}s, extrapolated"
-    IO.println s!"├─ 🔍 exact-state obligations: {state.nodePosition}/{total} ({pct / 10}.{pct % 10}%); ETA={eta}"
+    let label := if state.assignedObligations.isSome then "assigned exact-state obligations" else "exact-state obligations"
+    IO.println s!"├─ 🔍 {label}: {state.nodePosition}/{total} ({pct / 10}.{pct % 10}%); ETA={eta}"
   else if state.phase == "nodes" then
     IO.println s!"├─ 🔍 checking root: {state.nodes.getD 0} stored nodes; visit total, percentage and ETA unknown"
   else
-    IO.println ("├─ 🔍 root: " ++ if state.rootAccepted then "✅ compiled proof accepted"
+    IO.println ("├─ 🔍 root: " ++ if options.proofPhase.isSome then "not assembled (partial assignment)"
+      else if state.rootAccepted then "✅ compiled proof accepted"
       else if state.phase == "node-data" then "loading node data (not checking nodes)" else "pending")
-  IO.println ("└─ 📜 final theorem + axioms: " ++ if state.failed then "❌ failed" else "acceptance pending")
+  IO.println ("└─ 📜 final theorem + axioms: " ++ if state.failed then "❌ failed"
+    else if options.proofPhase.isSome then "not checked (partial assignment)" else "acceptance pending")
   (← IO.getStdout).flush
   if ← options.work.pathExists then
     atomicJson (options.work / "audit-state.json") (Json.mkObj [
@@ -71,12 +76,20 @@ def showProgress (progress : Progress) (options : Options) (event : String := ""
       ("leaf_declarations_processed", toJson state.position),
       ("local_leaf_proofs_accepted", toJson state.leafProofsAccepted),
       ("exact_node_total", toJson state.exactNodes), ("exact_nodes_checked", toJson state.nodePosition),
-      ("root_proof_accepted", toJson state.rootAccepted), ("full_proof_accepted", toJson false)])
+      ("assigned_obligation_total", toJson state.assignedObligations),
+      ("partial_proof_phase", toJson options.proofPhase),
+      ("root_proof_accepted", toJson (options.proofPhase.isNone && state.rootAccepted)),
+      ("full_proof_accepted", toJson false)])
 
 private def suffix (line marker : String) : String := (line.drop marker.length).toString.trimAscii.copy
 
 def observe (progress : Progress) (options : Options) (line : String) : IO Unit := do
   let line := line.trimAscii.copy
+  -- Generated leaf messages use global ordinals. A partial worker reports only
+  -- committed assigned batches, rather than treating an ordinal as a count.
+  if options.proofPhase == some "leaves" &&
+      (line.startsWith "AUDIT_LEAVES_BEGIN " || line.startsWith "AUDIT_LEAF_POSITION " ||
+       line.startsWith "AUDIT_LEAVES_END ") then return
   let now ← IO.monoMsNow
   if line.startsWith "AUDIT_GENERATED_COUNTS " then
     let counts ← asIO (Json.parse (suffix line "AUDIT_GENERATED_COUNTS "))

@@ -1,0 +1,13 @@
+{
+  "scope": "OD compilation of public controller and targeted partial-progress regression tests; not a new full-board final-theorem audit",
+  "report_sha256": "d667be60b04a6540192a4f58a8ddafcce85921b1852cbb77f4c2ab7f9b7af15e",
+  "result": {
+    "status": "passed",
+    "source_sha256": {
+      "Tools/Audit/Progress.lean": "78fa7834692a7d9760e6edff7a18525e7941e05e6f5616a9548395f362aeb8b0",
+      "Tools/Audit/Batches.lean": "7346567d4f4c637f918a616263bad1227db638163457190fd43a83fa998e5aca",
+      "Tools/Audit/BatchPipeline.lean": "294023bc6aef06dd0e9d5be31da9a3d56ef83e55c85248a6869ec731f5ceec30",
+      "Tools/Audit/ProgressTest.lean": "9ee63293926d1a25f84eb82e18a3763dfcbdaea4e5038e1c254f68c357632dcc"
+    }
+  }
+}

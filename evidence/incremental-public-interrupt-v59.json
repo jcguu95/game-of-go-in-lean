@@ -1,0 +1,435 @@
+{
+  "verification": "SHA256-verified report from a successful managed OD compute job; final theorem and axiom report inspected",
+  "report_sha256": "2a7eac4dd54220f4ee5734a804ec22ff9117e1dc0a01ad536702390102f4924c",
+  "scope": "Actual public-entry SIGINT/resume on 1x1 and a selected 3x3 leaf; this does not prove the full 3x3 or 4x4 audit.",
+  "result": {
+    "source_sha256": {
+      "Tools/Audit/Config.lean": "23af6ebd5192cf1045373da7f2c5fc6de312c752ceb2a20597505ce7e8aeae4d",
+      "Tools/Audit/Batches.lean": "25d34268cadf6756eacd3534e0b4ecc537fefd347ec485b2e04dea58ec4e417c",
+      "Tools/Audit/BatchPipeline.lean": "44365f75760110819dfd4cf265d7f1869da44afdc340ea9181a62a0adb861ee8",
+      "Tools/Audit/Pipeline.lean": "9e1effb3dbaff97375b93373c8d122a9bab0c77c9ec709387630b50094c5393a",
+      "Tools/Audit/Main.lean": "9009cfa41d695ce61c5f5b2fd9916be3efd9e878a2dff99cfd0fe675368ba482",
+      "Tools/Audit/AssignmentTest.lean": "484123d9f8263b09dd5567756cbfbc25fd9e8eed7f1dfe05bc60e862958ea45e"
+    },
+    "results": [],
+    "interrupt": {
+      "exit_code": -2,
+      "seconds_after_signal": 0.064,
+      "receipt_sha256": "78478a46a97b8f6079c2ef2739222e0a37a6dcfe5991f817e38ceb2abd8d0381"
+    },
+    "resume": {
+      "seconds": 47.555,
+      "audit_report": {
+        "white_generated_inputs": {
+          "strategy_artifact": {
+            "sha256": "0fb0f1f7edbd0e116f18552953d4e73d38874b2639afcd7080a8da43efab3009",
+            "bytes": 26400
+          },
+          "source": {
+            "sha256": "2973f26d630b90a4923270f15965c9324f4faffcfed54967e1b9059441ecd5af",
+            "bytes": 2534
+          },
+          "expanded_units": {
+            "terminal_nodes": 2,
+            "root": 3,
+            "nodes": 4,
+            "cut_nodes": 0
+          },
+          "counts": {
+            "terminal_nodes": 1,
+            "root": 2,
+            "nodes": 3,
+            "local_nodes": 1,
+            "leaves": 0,
+            "cut_nodes": 0
+          },
+          "certificate": {
+            "sha256": "82ef546f8c54a654a55980f6f61f564747e6eda13cf2208d3724287219a84a7e",
+            "bytes": 452
+          }
+        },
+        "unconditional": true,
+        "theorem": "GoFormal.OneByOne.draw",
+        "status": "passed",
+        "proof_context": "/home/guujincheng/projects/public-interrupt-v59/lean-project",
+        "pin": {
+          "trust": "Untrusted producer. Typed static witnesses, local position certificates and root dependencies require independent Lean checking; legacy static nodes remain pending obligations.",
+          "rust_toolchain": "1.89.0",
+          "revision": "f5c657d7d6d551c493b719cc6eafe5c0a8ce21e8",
+          "repository": "https://github.com/cookiephone/sanko",
+          "patch_sha256": "de82ce082bc301194bba9052a870f4449251a09dceb2bba5ebf1f75afa1103fb",
+          "patch": "certificate-export.patch",
+          "mathlib_revision": "9a422c5b432b4aff2bbb4f8c6a3dd49f0c778e52",
+          "license": "Apache-2.0",
+          "lean_toolchain": "leanprover/lean4:v4.37.0-rc1",
+          "audit_protocol": "raw-root-full-audit-v1"
+        },
+        "generated_inputs": {
+          "strategy_artifact": {
+            "sha256": "de036b9b7033ac5151e20dbd1215f056a196ebff0ccefdf1c1baacb97b5ca6e6",
+            "bytes": 28192
+          },
+          "source": {
+            "sha256": "0d56d5a8be007da88c7c362624eafbbf42dcef4c121665f76dcd6f9606bfc59a",
+            "bytes": 2383
+          },
+          "expanded_units": {
+            "terminal_nodes": 2,
+            "root": 3,
+            "nodes": 4,
+            "cut_nodes": 0
+          },
+          "counts": {
+            "terminal_nodes": 1,
+            "root": 2,
+            "nodes": 3,
+            "local_nodes": 1,
+            "leaves": 0,
+            "cut_nodes": 0
+          },
+          "certificate": {
+            "sha256": "a7d5cc81d89fc9c81fb22d64ce6a53e2e27b67f78c8b9a9f3b0270165bdf2b3c",
+            "bytes": 453
+          }
+        },
+        "final_source": {
+          "sha256": "97a16820c4b78a0fe563469bf9108c08aa1d28d01d173e3225661974d39d1a0c",
+          "bytes": 366
+        },
+        "final_artifact": {
+          "sha256": "19a459919c0409d1c506fda397c8d1a5ec986dbab06e3742e3bd2101779427e6",
+          "bytes": 15224
+        },
+        "dependency_sources": {
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/Tools/Audit/Units.lean": {
+            "sha256": "864e531f1815e24ec88e0040c73b2743e9ec062123fc894a3571f507f9d7ebd9",
+            "bytes": 7582
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/Tools/Audit/UnitSource.lean": {
+            "sha256": "cba9ce19b8b2ce4696f869ecf1c7d4dfb1cd1e47dfc87ea0dad711558054fe6e",
+            "bytes": 7325
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/Tools/Audit/UnitEmit.lean": {
+            "sha256": "6ab5ab781062c17df78149d7956b3ea4b79e86bf0b5f86507615218d075b0b82",
+            "bytes": 4723
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/Tools/Audit/StateData.lean": {
+            "sha256": "9ca3b00d3b69cff12b95f16124d4b9c58510153a0e4cfd498456fc0521a1b19a",
+            "bytes": 5393
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/Tools/Audit/RenderState.lean": {
+            "sha256": "64242122bae2269464b3692f466e388b5c2034422e13f6e4817c33a3615daa14",
+            "bytes": 3654
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/Tools/Audit/NodeData.lean": {
+            "sha256": "436494d50ccaab28e7978a469e354f7f4e5b29ec6bc109a5529dc5fda8da0ecd",
+            "bytes": 3369
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/Tools/Audit/Manifest.lean": {
+            "sha256": "20c8eac2e69c1f8bee90347e9fb984f1b01859156c9300f1dd04e266f6256cb7",
+            "bytes": 5718
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/Tools/Audit/Hash.lean": {
+            "sha256": "53290e3bdc9646969acffa5f655492c06c870b2fe7fe8c19a2ea2ca955469a66",
+            "bytes": 4151
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/Tools/Audit/ExpansionCheckpoint.lean": {
+            "sha256": "744332d5507f886eec854443a50e0593ac47f251ddd6eddab26141eef056b40d",
+            "bytes": 5158
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/Tools/Audit/ExpandUnits.lean": {
+            "sha256": "17f137f980c66e102158dd6b035e505e4dcc7928ad5ec508afcc8100254c7ed4",
+            "bytes": 3952
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/Tools/Audit/Emit.lean": {
+            "sha256": "b41969a853857cf201b51340f9d3d718ec0bc78bee4e824df000cac792c021ec",
+            "bytes": 19103
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/Tools/Audit/Config.lean": {
+            "sha256": "23af6ebd5192cf1045373da7f2c5fc6de312c752ceb2a20597505ce7e8aeae4d",
+            "bytes": 14449
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/UnitDagChecker.lean": {
+            "sha256": "6ff8b9f8ce69e6994b97be31c85f294f2025537d017878210144eb178d185202",
+            "bytes": 9446
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/Termination.lean": {
+            "sha256": "a26e56af8b0bbd2efd13901dcb3d07b5d0f2a3b91b6951d52245f16fc62f7e70",
+            "bytes": 8035
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/TerminalRootCertificate.lean": {
+            "sha256": "6544426b7e01c64c8ff3763c8b02358bd481e10c140e3b9e19441224adddc5e3",
+            "bytes": 1427
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/StrategyTransfer.lean": {
+            "sha256": "9bfb3cefc00e904dbe94be1becda67c2cf2261f0f9fd963b0b5c5409c172427b",
+            "bytes": 4355
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/StrategyBounds.lean": {
+            "sha256": "d8cb9206daf21e7e60ae5e43b01ceeb069127741a0a20d8e08e2af700b3c5eb7",
+            "bytes": 2251
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/StaticPassSafety.lean": {
+            "sha256": "4958affbf67d98652cf419cf9fc090c5a5a21739dbeeb6822fc1acd48e6f08e3",
+            "bytes": 2334
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/StaticHistory.lean": {
+            "sha256": "2ea7ff2f77616d6683a91a0083caf679c5b2b1a3d05a270338876fcccf54ce41",
+            "bytes": 3394
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/StateEquality.lean": {
+            "sha256": "a1ac6643ac0310bb00a00f450ccfe93bfa410ee24273928671b0bbb3b88b5d6b",
+            "bytes": 379
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/Spec.lean": {
+            "sha256": "15bd35ffc23550f04b4f9c5990358959f6a513016c4abbfc4876a1bdf4162adf",
+            "bytes": 4239
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/Scoring.lean": {
+            "sha256": "810af25e56142e469ea86dbc571315fe5e6497724322f4e971bc34b216e627af",
+            "bytes": 2886
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/ScoreBounds.lean": {
+            "sha256": "bb6d2863fbbccf8fc9027121e425e42a73496987ddcd329aeabdf084e81bdc8d",
+            "bytes": 1255
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/SankoTransitions.lean": {
+            "sha256": "6bd5bb6f78eb1eed3ea42a85ecb93caa7b76a376822486fdac58053d8f5811a5",
+            "bytes": 4433
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/SankoRootCertificate.lean": {
+            "sha256": "7febf051eac62ed43893157e1251c48de3519a7d9b50e62dd89ebc48c8a1b20b",
+            "bytes": 4120
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/Rules.lean": {
+            "sha256": "95fe7cdeea286bb0fab88f0f6dd374acbf0048547e6381796795e3c661161c74",
+            "bytes": 3702
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/RuleProfiles.lean": {
+            "sha256": "d47dad95868696da7c4b076c83c9beabbf4f64633d411818a994fa85f2194a69",
+            "bytes": 575
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/RoomReserve.lean": {
+            "sha256": "366989533c8b322d68f278d902645a81126f94c5865c11485ca114f40654a5bc",
+            "bytes": 4554
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/RegionWorldMoves.lean": {
+            "sha256": "d959afe2e0d2c2b05dedaea88149518702b48c907206f0087695112ff704f31b",
+            "bytes": 15560
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/RegionWorld.lean": {
+            "sha256": "61fdf8a185a2d62986b3e68a92c3b811809e0a39de3add8b667954ce589ad2cd",
+            "bytes": 9956
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/RegionWhiteBridge.lean": {
+            "sha256": "5a8fefc39c66a91e51de283c094dde885521218e0eab1e4c45cfa6e51bfe7f54",
+            "bytes": 7770
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/RegionPromotion.lean": {
+            "sha256": "b97478515d88d8e7ecedb3100b74cb33da0e55579a3f7d77854dae84cf6c220b",
+            "bytes": 13243
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/RegionOutside.lean": {
+            "sha256": "25ca08c0a0486abb14b4e80bef55b8db049259194ecc4be82945018d3cd8d785",
+            "bytes": 8247
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/RegionLeaf.lean": {
+            "sha256": "a249234464a868c9be68f54a95bb4d1fed038b4447477b6c36652aada163d0b5",
+            "bytes": 8485
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/RegionInterior.lean": {
+            "sha256": "d1f6634502b825043b0f3884a91588a5b1696b5c9b943d7108e3cc6ff9b4aa29",
+            "bytes": 11274
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/RegionCorrespondence.lean": {
+            "sha256": "5552ef7fb86e7c38a2e544a2b5ff2f55afd4652c9b502542c2d1255239d6513e",
+            "bytes": 11970
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/RegionComposition.lean": {
+            "sha256": "d60ece73084747a4697ab03f308c568336072613464afdaa509786d8b85edf14",
+            "bytes": 10212
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/RegionBlackBridge.lean": {
+            "sha256": "0765f4cb5f9b8e2812030a063d979b228aede490de497d039d194be504eefd78",
+            "bytes": 9429
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/RankedDagChecker.lean": {
+            "sha256": "ed14aac1a14a407da54cd3c5dbaf53f4dfc8c23344dc92314f2ffb7ba5ae6331",
+            "bytes": 9535
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/PureEyeStrategy.lean": {
+            "sha256": "16b137e5728fbe7e30bf4616e93bb854ed759447a86f75906a28517d45ace09b",
+            "bytes": 9331
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/PureEyeScoring.lean": {
+            "sha256": "0ea1ceaace70637e33af44e77ffed09992ea764b2b72a5e823a95cc3f7e76c71",
+            "bytes": 6826
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/PureEyePreservation.lean": {
+            "sha256": "48639f69bcdf2f9c57cd2d1e13d399ea4a98b2e40d3964d78c7eb8489f04e701",
+            "bytes": 7304
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/PureEyeLeaf.lean": {
+            "sha256": "ccec4624cb447cb2458be4e9bdafd65d233de985033ff75ab1981808b222f8bb",
+            "bytes": 4623
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/PureEyeFamily.lean": {
+            "sha256": "70ca009d30cc64449279c09275835d19b565381e2e898126a83f87c614cd37ed",
+            "bytes": 6453
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/Properties.lean": {
+            "sha256": "9649ff7a923b8dc2cc7058712dc79152bb74a7a1d6dc968d3b4927ad243f9f7d",
+            "bytes": 1905
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/PlayoutBackend.lean": {
+            "sha256": "534274f827160564e7f960dcefb67882cb38547c3048ae22074e8261de71dc34",
+            "bytes": 3012
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/Play.lean": {
+            "sha256": "891d467973fb833a8021a8b0e2a3dc6f23b081b7350785d59096edb487ee4dfe",
+            "bytes": 8008
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/LocalRegion.lean": {
+            "sha256": "99fb34b18defd5deb3880808ed51c31187e14e720154d42222302f17a6f23f21",
+            "bytes": 6607
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/KomiTransfer.lean": {
+            "sha256": "818f78c964ea266c6822e0045b450029d43ae70e1917a2e8734411fe96b92742",
+            "bytes": 6192
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/KomiStrategy.lean": {
+            "sha256": "b0fa3929f73edd5b7bcf56d95f8048019c9ef0b5ed3f6ee87ee753cae805279c",
+            "bytes": 6636
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/HealthyRooms.lean": {
+            "sha256": "96d5c09b985f6909d05b6360cd65449dcedf5f2d5c4b17d74f91cb5c59fc7793",
+            "bytes": 4401
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/GuardedStrategyJoin.lean": {
+            "sha256": "2f4d594df639959607b6137d056e0aee95b5415a16a2ad34b8e7b040e3e3af97",
+            "bytes": 3707
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/GoSemantics.lean": {
+            "sha256": "17322ac3eabad825541360edda79967b67796a991cc4afcc1e17f44a7b0cb14d",
+            "bytes": 293
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/GoGameResult.lean": {
+            "sha256": "afc4ad9241e9d6e7dc1445d7b3aa2f6eda5ec8ce383fe2f2fc14f98b35802417",
+            "bytes": 4549
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/GameValue.lean": {
+            "sha256": "8fd537552f9aea7abf4a4c51ee507a0e5f23139c925b09050248f1174c9e5dbb",
+            "bytes": 2475
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/GameResult.lean": {
+            "sha256": "b4f76123afc18a7c8b657b50d17ed49ff63285bb4176d09a32e7f07f4aec7b54",
+            "bytes": 3233
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/Executable.lean": {
+            "sha256": "50770ce84754b585f9450062ec2eae1db5ea510f2a18028e5188b0036f6eab7b",
+            "bytes": 2381
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/DagChecker.lean": {
+            "sha256": "052ad62810afb8661e0e47dab8ec320836b37f35348f8b54cbc25ae0d5db7cd1",
+            "bytes": 5595
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/CheckedChunks.lean": {
+            "sha256": "8d97db6e3092a03fad363f2ac6fe78635310ceac93f22b0c0bcb4900a8781c96",
+            "bytes": 2559
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/CertificateBudget.lean": {
+            "sha256": "ec2c8ca2ba4b8d449a78aa656019b429665960ff28b6c713755850ade2b00ce3",
+            "bytes": 966
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/Certificate.lean": {
+            "sha256": "b8fdceeb73eb9452105936461b69aae38c851b22297589681e981aea923c4be0",
+            "bytes": 4616
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/CaptureSafety.lean": {
+            "sha256": "1ef5d06b7a730803779a314822af49c85c852b46a8ed3826bd1ef72ab477f1e4",
+            "bytes": 4438
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/CaptureProperties.lean": {
+            "sha256": "e034e061aa15bca096dbccf9ec7d06edaa8176eed089694c362278930ee293c0",
+            "bytes": 5312
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/CaptureInvariant.lean": {
+            "sha256": "e98e758ad06c1ad858e94a28b229ddac372c9ee3a54e3ed79ded48221fdc77b2",
+            "bytes": 7091
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/BoardValidity.lean": {
+            "sha256": "41b77421fe52b3eee5adba11ec900ace94dd1e32e96720a0cddbdd5c7a40fd1e",
+            "bytes": 11905
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/Board.lean": {
+            "sha256": "bee0dd8b146ce35a8a77af4dc5394c83d735938088dc172097e35974c2dfe098",
+            "bytes": 6827
+          },
+          "/home/guujincheng/projects/go-prover-crosshost-code-v56/GoFormal/AreaUpperStrategy.lean": {
+            "sha256": "4571185471e5620fddcaedeb95840fb7c2cf71eff340be401f9daf1881f46ee8",
+            "bytes": 4959
+          }
+        },
+        "certificate": {
+          "sha256": "a7d5cc81d89fc9c81fb22d64ce6a53e2e27b67f78c8b9a9f3b0270165bdf2b3c",
+          "bytes": 453
+        },
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound",
+          "ImportedRoots.Black.unit_root_state._native.native_decide.ax_1",
+          "ImportedRoots.White.unit_root_state._native.native_decide.ax_1",
+          "ImportedRoots.Black.Range_0_1.checked._native.native_decide.ax_1_1",
+          "ImportedRoots.Black.Range_1_1.checked._native.native_decide.ax_1_1",
+          "ImportedRoots.Black.Range_2_1.checked._native.native_decide.ax_1_1",
+          "ImportedRoots.Black.Range_3_1.checked._native.native_decide.ax_1_1",
+          "ImportedRoots.White.Range_0_1.checked._native.native_decide.ax_1_1",
+          "ImportedRoots.White.Range_1_1.checked._native.native_decide.ax_1_1",
+          "ImportedRoots.White.Range_2_1.checked._native.native_decide.ax_1_1",
+          "ImportedRoots.White.Range_3_1.checked._native.native_decide.ax_1_1"
+        ]
+      },
+      "first_receipt_unchanged": true
+    },
+    "single_leaf": {
+      "seconds": 74.083,
+      "assignment": {
+        "status": "assigned-proofs-compiled",
+        "side": "Black",
+        "selected_batches": [
+          "AuditBlackLeafBatch_13_1"
+        ],
+        "phase": "leaves",
+        "partition_index": 0,
+        "partition_count": 1,
+        "manifest": "eaabd5d445f963e2a049469dcea6bf3cc5dfa429822642b6a7ed60f1c3675e0e",
+        "full_proof_accepted": false
+      },
+      "audit_report": {
+        "white_generated_inputs": null,
+        "unconditional": false,
+        "theorem": "GoFormal.ThreeByThree.draw",
+        "status": "partial",
+        "phase": "leaves",
+        "partition_index": 0,
+        "partition_count": 1,
+        "generated_inputs": {
+          "phase": "leaves",
+          "partial": true,
+          "full_proof_accepted": false,
+          "counts": {
+            "terminal_nodes": 1,
+            "root": 225,
+            "nodes": 226,
+            "local_nodes": 1,
+            "leaves": 31,
+            "cut_nodes": 31
+          }
+        },
+        "full_proof_accepted": false
+      }
+    },
+    "status": "passed"
+  }
+}

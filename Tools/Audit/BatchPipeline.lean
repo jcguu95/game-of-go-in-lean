@@ -37,12 +37,19 @@ def run (ctx : Context) (project certificate : FilePath) (winner : String)
   let counts ← Emit.validate data ctx.options.size threshold winner
   let leaves ← asIO (counts.getObjValAs? Nat "leaves")
   let side := if winner == "white" then "White" else "Black"
+  if let some selected := ctx.options.proofSide then
+    if selected != side then
+      return {
+        metadata := Json.mkObj [("counts", counts), ("partial", toJson true),
+          ("skipped_side", toJson side), ("full_proof_accepted", toJson false)]
+        inputs := theoryInputs.push certificate
+        nativeOwners := #[] }
   let toolchain ← asIO (ctx.pin.getObjValAs? String "lean_toolchain")
   let artifactDir := project / ".lake/build/lib/lean/GoFormal"
   IO.FS.createDirAll artifactDir
   observe ctx.progress ctx.options ("AUDIT_GENERATED_COUNTS " ++ counts.compress)
   let started ← IO.monoMsNow
-  ctx.progress.modify fun state => {state with phase := "leaves", phaseStartMs := started, position := 0, leavesProcessed := false, leafProofsAccepted := false, rootAccepted := false}
+  ctx.progress.modify fun state => {state with phase := "leaves", phaseStartMs := started, position := 0, assignedObligations := none, leavesProcessed := false, leafProofsAccepted := false, rootAccepted := false}
   IO.println s!"🌳 {side} strategy generated: {counts.compress}; checking {leaves} leaf witnesses before exact-state node obligations"
   (← IO.getStdout).flush
   let inputContext := Hash.digest (← ProofStore.key ctx project certificate theoryInputs).compress.toUTF8
@@ -68,8 +75,20 @@ def run (ctx : Context) (project certificate : FilePath) (winner : String)
       Emit.leafBatchFile data source ctx.options.size start count ctx.options.native
       leafModules := leafModules.push ("GoFormal." ++ name)
       batches := batches.push ({name, source, artifact := artifactDir / (name ++ ".olean"), inputs, obligations := count} : ProofBatch)
-    compileBatches ctx project batches
-    for batch in batches do inputs := (inputs.push batch.source).push batch.artifact
+    if ctx.options.proofPhase == some "leaves" then
+      compileAssignedBatches ctx project "leaves" side inputContext batches
+    else
+      compileBatches ctx project batches
+    if ctx.options.proofPhase != some "leaves" then
+      for batch in batches do inputs := (inputs.push batch.source).push batch.artifact
+  if ctx.options.proofPhase == some "leaves" then
+    if leaves == 0 then compileAssignedBatches ctx project "leaves" side inputContext #[]
+    ensure ((← identity certificate) == before) "Certificate changed during partial audit"
+    return {
+      metadata := Json.mkObj [("counts", counts), ("partial", toJson true),
+        ("phase", toJson "leaves"), ("full_proof_accepted", toJson false)]
+      inputs := inputs
+      nativeOwners := #[] }
   ctx.progress.modify fun state => {state with position := leaves, leavesProcessed := true, leafProofsAccepted := true, phase := "node-data"}
   let rawName := s!"Audit{side}RawData"
   let raw := project / "GoFormal" / (rawName ++ ".lean")
@@ -109,6 +128,14 @@ def run (ctx : Context) (project certificate : FilePath) (winner : String)
     batches := batches.push ({name, source, artifact := artifactDir / (name ++ ".olean"), inputs, obligations := count} : ProofBatch)
     owners := owners.push s!"GoFormal.ImportedRoots.{side}.Range_{start}_{count}.checked"
     owners := owners.push s!"ImportedRoots.{side}.Range_{start}_{count}.checked"
+  if ctx.options.proofPhase == some "nodes" then
+    compileAssignedBatches ctx project "nodes" side inputContext batches
+    ensure ((← identity certificate) == before) "Certificate changed during partial audit"
+    return {
+      metadata := Json.mkObj [("counts", counts), ("expanded_units", expanded),
+        ("partial", toJson true), ("phase", toJson "nodes"), ("full_proof_accepted", toJson false)]
+      inputs := inputs
+      nativeOwners := owners }
   compileBatches ctx project batches
   for batch in batches do inputs := (inputs.push batch.source).push batch.artifact
   let finalName := if winner == "white" then "AuditWhiteRoot" else "AuditRoot"

@@ -93,4 +93,49 @@ where
     IO.println s!"🕒 {stamp} ✅ proof obligations {completed}/{total} ({pct / 10}.{pct % 10}%); ETA={eta}"
     (← IO.getStdout).flush
 
+/-- A worker selects fixed batch positions. Explicit ordinals select their entire
+bounded batch; disjoint partitions still assign each batch to exactly one worker.
+Only the ordinary, unassigned pipeline may assemble a final theorem. -/
+def assignedBatches (options : Options) (batches : Array ProofBatch) : IO (Array ProofBatch) := do
+  ensure (options.partitionCount > 0 && options.partitionIndex < options.partitionCount)
+    "Invalid proof partition"
+  let total := batches.foldl (fun n batch => n + batch.obligations) 0
+  for ordinal in options.unitOrdinals do
+    ensure (ordinal < total) "Requested obligation ordinal is outside this side/phase inventory"
+  let mut selected := #[]
+  let mut first := 0
+  for i in [:batches.size] do
+    let batch := batches[i]!
+    if i % options.partitionCount == options.partitionIndex &&
+        (options.unitOrdinals.isEmpty || options.unitOrdinals.any (fun ordinal =>
+          first ≤ ordinal && ordinal < first + batch.obligations)) then
+      selected := selected.push batch
+    first := first + batch.obligations
+  return selected
+
+/-- Saves a fixed source-bound work list, then commits only assigned proofs.
+The manifest is transport metadata; final assembly imports the real modules. -/
+def compileAssignedBatches (ctx : Context) (project : FilePath) (phase side semanticContext : String)
+    (batches : Array ProofBatch) : IO Unit := do
+  let mut work := #[]
+  for batch in batches do
+    work := work.push (Json.mkObj [("name", toJson batch.name),
+      ("obligations", toJson batch.obligations),
+      ("proof_key_id", toJson (ProofStore.id (← ProofStore.key ctx project batch.source batch.inputs)))])
+  let inventory := Json.mkObj [("version", toJson (1 : Nat)), ("phase", toJson phase),
+    ("side", toJson side), ("semantic_context", toJson semanticContext), ("batches", toJson work)]
+  let selected ← assignedBatches ctx.options batches
+  ctx.progress.modify fun state => {state with
+    assignedObligations := some (selected.foldl (fun total batch => total + batch.obligations) 0)}
+  let identity := Hash.digest inventory.compress.toUTF8
+  atomicJson (ctx.options.work / s!"{side}-{phase}-work.json") inventory
+  IO.println s!"AUDIT_ASSIGNED_WORK {phase} {side} manifest={identity} batches={selected.size}/{batches.size} partition={ctx.options.partitionIndex}/{ctx.options.partitionCount}"
+  (← IO.getStdout).flush
+  compileBatches ctx project selected
+  atomicJson (ctx.options.work / s!"{side}-{phase}-assignment.json") (Json.mkObj [
+    ("status", toJson "assigned-proofs-compiled"), ("full_proof_accepted", toJson false),
+    ("manifest", toJson identity), ("phase", toJson phase), ("side", toJson side),
+    ("partition_index", toJson ctx.options.partitionIndex), ("partition_count", toJson ctx.options.partitionCount),
+    ("selected_batches", toJson (selected.map (·.name)))])
+
 end GoFormal.Audit
