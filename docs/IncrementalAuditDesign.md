@@ -407,3 +407,14 @@ identity, and kept exactly eight distinct receipts for the complete work. This
 is a storage-level overlap test; the separate v60 run establishes the complete
 1×1 cross-host theorem assembly. No new final theorem was checked by v66.
 See `evidence/incremental-proof-overlap-v66.json`.
+
+## Accepted full temporary-mode reconstruction (v71)
+
+The same public 1×1 command and workspace passed twice with
+`--proof-storage temporary`. Each run accepted the unconditional theorem and
+its expected axiom list, recorded the generated proof bytes, and removed all
+generated `.olean` bundles. The second run compiled and committed both player
+proof batches again, then accepted the final theorem again. Reusable dependency
+caches stayed available. This verifies complete temporary-mode reconstruction
+for 1×1; it does not establish 4×4 performance or acceptance.
+[Verified evidence](../evidence/incremental-temporary-full-v71.json).

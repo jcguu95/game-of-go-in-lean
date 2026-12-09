@@ -75,7 +75,9 @@ rebuilding have passed public-entry tests. Use a normal filesystem for
 `--work-dir` when the shared store cannot support Lean's package-cache symlinks.
 `--proof-storage temporary` keeps checkpoints during the run, then discards
 generated local proof modules after complete acceptance; later imports or resume
-rebuild them. The default `retain` keeps those modules. An explicitly selected
+rebuild them. A complete 1×1 temporary-mode audit and identical-command rebuild
+[passed twice](evidence/incremental-temporary-full-v71.json).
+The default `retain` keeps those modules. An explicitly selected
 shared proof store is separate and keeps its bundles; retained sizes can be large.
 `--memory-gib` limits each child's virtual address space on Linux, not aggregate
 RAM. `--disk-gib` bounds the local workspace; `--hours 0` leaves the time unlimited.
