@@ -33,4 +33,15 @@ def main : IO Unit := do
   ensure (json.getObjValD "root_proof_accepted" == toJson false &&
     json.getObjValD "assigned_obligation_total" == toJson (2 : Nat) &&
     json.getObjValD "exact_node_total" == toJson (4 : Nat)) "Partial node inventory was misleading"
+  finishProgress {options with proofPhase := some "nodes"} false
+  let final ← jsonFile (work / "audit-state.json")
+  ensure (final.getObjValD "root_proof_accepted" == toJson false &&
+    final.getObjValD "full_proof_accepted" == toJson false &&
+    final.getObjValD "assigned_obligation_total" == toJson (2 : Nat) &&
+    final.getObjValD "exact_node_total" == toJson (4 : Nat)) "Final partial status lost its measured inventory"
+  let rejected ← try
+    finishProgress options true
+    pure false
+  catch _ => pure true
+  ensure rejected "A partial assignment was marked fully accepted"
   IO.println "AUDIT_PARTIAL_PROGRESS_TESTS_PASSED"

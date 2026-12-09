@@ -355,3 +355,39 @@ and verified the regenerated artifact digest. The partial report did not
 accept the final theorem. Elapsed command times, including fresh workspace
 preparation, were 77.084 and 77.582 seconds. Original accepted stores were not
 modified. See `evidence/incremental-proof-recovery-v62.json`.
+
+## Measured proof-storage estimate (partial public-entry acceptance v65)
+
+Before copying a compiled batch to the selected proof store, the controller
+measures its primary olean and private/server companions. It reports this
+bundle's byte count and an equal-size extrapolation across the assigned batches
+in the current phase. This is a sample-based estimate, not an audit-wide total
+or an upper bound. Inputs, reusable dependencies, and existing store contents
+are excluded. Local retained batches receive the same warning.
+
+Available filesystem bytes are read with portable `df -Pk`; failure is reported
+as unknown. Filesystem capacity is not a quota or a guarantee that persistent
+storage can hold a full audit. No large persistent upload is enabled by this
+estimate. The estimate runs once per proof batch, rather than once per node.
+
+## Published partition/progress controller, fresh clone (v63)
+
+A clean clone of published commit `67b114abd69a6c9ba226ab39812b19bad94c71f4`
+accepted the complete 1×1, 2×2 and 3×3 final theorems and axiom reports through
+the public entry on 36185.od. Command times were 111.626, 127.640 and 386.428
+seconds. The SDK/Mathlib installation was warm and inputs were frozen,
+hash-verified Rust outputs; Rust generation was not run. This verifies the
+published assignment and partial-progress changes, not subsequent storage
+estimate changes. See `evidence/incremental-fresh-clone-v63.json`.
+
+The v65 acceptance compiled the controller and Lean storage/progress regression
+tests, then ran a real public selected-node audit. It checked that a measured
+bundle estimate preceded storage commit, and that the terminal partial state
+retained its inventory with explicit false root/final acceptance fields. A
+previous test revealed that terminal status had overwritten this inventory; the
+controller now preserves it. This is not a new complete-board acceptance.
+
+Complete accepted runs also report the exact bytes of generated proof/data
+modules before retaining them; this excludes reusable packages and external
+stores. Acceptance of this final retention report is part of the next complete
+fresh-clone test, not the selected-node v65 test.

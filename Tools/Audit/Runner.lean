@@ -16,7 +16,7 @@ structure Context where
 
 private def codeFiles (repo : FilePath) : Array FilePath :=
   #["Hash", "Config", "Runtime", "Emit", "Progress", "Runner", "Pipeline", "Main",
-    "Batches", "ProofStore", "ProofRetention", "Fetch", "DataStore", "InputCatalog", "Units", "Manifest", "BatchPipeline", "ExpandUnits", "RenderState", "StateData", "NodeData", "ExpansionCheckpoint", "UnitSource", "UnitEmit"].map
+    "Batches", "ProofStore", "ProofRetention", "StoragePlan", "Fetch", "DataStore", "InputCatalog", "Units", "Manifest", "BatchPipeline", "ExpandUnits", "RenderState", "StateData", "NodeData", "ExpansionCheckpoint", "UnitSource", "UnitEmit"].map
     (fun name => repo / "Tools/Audit" / (name ++ ".lean"))
 
 def fingerprint (paths : Array FilePath) : IO Json := do

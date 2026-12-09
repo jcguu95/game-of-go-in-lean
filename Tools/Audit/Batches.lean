@@ -19,7 +19,8 @@ structure ProofBatch where
 /-- Run one bounded compilation. Reusing a committed artifact does not require
 rechecking its obligations; missing or changed evidence recompiles this batch.
 The caller must generate closed checker equalities and assemble the final proof. -/
-def compileBatch (ctx : Context) (project : FilePath) (batch : ProofBatch) : IO Unit := do
+def compileBatch (ctx : Context) (project : FilePath) (batch : ProofBatch)
+    (batchCount : Nat := 1) : IO Unit := do
   ensure (!batch.name.isEmpty && batch.name.toList.all (fun c =>
     ('a' ≤ c && c ≤ 'z') || ('A' ≤ c && c ≤ 'Z') ||
       ('0' ≤ c && c ≤ '9') || c == '_' || c == '-')) "Invalid proof batch name"
@@ -36,7 +37,9 @@ def compileBatch (ctx : Context) (project : FilePath) (batch : ProofBatch) : IO 
   if let some key := portableKey then
     ensure ((← ProofStore.key ctx project batch.source batch.inputs) == key)
       "Proof inputs changed before portable commit"
-    ProofStore.save ctx key batch.artifact
+    ProofStore.save ctx key batch.artifact batchCount
+  else if ctx.options.retainOleans then
+    StoragePlan.warn batch.artifact batchCount batch.artifact.parent.get!
   IO.println s!"AUDIT_BATCH_COMMITTED {batch.name} {batch.obligations}"
   (← IO.getStdout).flush
 
@@ -64,7 +67,7 @@ def compileBatches (ctx : Context) (project : FilePath) (batches : Array ProofBa
       let progress ← IO.mkRef (← ctx.progress.get)
       let child := if ctx.options.workers == 1 then ctx
         else {ctx with progress, worker := true}
-      let task ← IO.asTask (compileBatch child project batch)
+      let task ← IO.asTask (compileBatch child project batch batches.size)
       tasks := tasks.push (batch, task)
     let mut failure : Option IO.Error := none
     for (batch, task) in tasks do

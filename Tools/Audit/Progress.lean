@@ -81,6 +81,23 @@ def showProgress (progress : Progress) (options : Options) (event : String := ""
       ("root_proof_accepted", toJson (options.proofPhase.isNone && state.rootAccepted)),
       ("full_proof_accepted", toJson false)])
 
+/-- Preserve the final measured inventory instead of replacing progress with a
+minimal success marker. This is status metadata, never a substitute for proof. -/
+def finishProgress (options : Options) (accepted : Bool) : IO Unit := do
+  ensure (!accepted || options.proofPhase.isNone) "A partial assignment cannot accept a final theorem"
+  let path := options.work / "audit-state.json"
+  let previous ← if ← path.pathExists then jsonFile path else pure (Json.mkObj [])
+  let updates := [
+    ("timestamp_utc", toJson (← timestamp)),
+    ("phase", toJson (if accepted then "complete" else "partial-complete")),
+    ("partial_proof_phase", toJson options.proofPhase),
+    ("root_proof_accepted", toJson accepted),
+    ("full_proof_accepted", toJson accepted),
+    ("assigned_proofs_compiled", toJson options.proofPhase.isSome)]
+  let old ← asIO previous.getObj?
+  atomicJson path (Json.mkObj (old.toList.filter (fun entry =>
+    !updates.any (fun update => update.1 == entry.1)) ++ updates))
+
 private def suffix (line marker : String) : String := (line.drop marker.length).toString.trimAscii.copy
 
 def observe (progress : Progress) (options : Options) (line : String) : IO Unit := do

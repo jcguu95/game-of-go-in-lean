@@ -25,7 +25,10 @@ def apply (options : GoFormal.Audit.Options) (project : FilePath) : IO Json := d
   let paths ← files project options.moduleName
   let mut bytes := 0
   for path in paths do bytes := bytes + (← path.metadata).byteSize.toNat
-  if !options.retainOleans then
+  if options.retainOleans then
+    IO.println s!"⚠️ AUDIT_LOCAL_PROOF_STORAGE {bytes} bytes in {paths.size} generated proof/data files retained; excludes reusable dependencies and separately selected external stores. --proof-storage temporary discards these files after acceptance; future imports rebuild missing modules."
+    (← IO.getStdout).flush
+  else
     for path in paths do IO.FS.removeFile path
     IO.println s!"AUDIT_TEMPORARY_PROOFS_DISCARDED {paths.size} files; {bytes} bytes; future imports/resume rebuild missing modules"
     (← IO.getStdout).flush

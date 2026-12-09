@@ -1,5 +1,6 @@
 import Tools.Audit.Runner
 import Tools.Audit.Fetch
+import Tools.Audit.StoragePlan
 
 /-! Portable proof artifacts for a fixed source, dependency inventory and checker.
 Hosts, work-directory prefixes and resource settings do not identify a theorem.
@@ -99,9 +100,10 @@ def restore (ctx : Context) (key : Json) (target : FilePath) : IO Bool := do
 /-- Commit the bundle after a successful Lean compilation. Artifact filenames
 include their content digest, so concurrent identical work cannot overwrite an
 unrelated payload. The receipt is the final atomic commit. -/
-def save (ctx : Context) (key : Json) (source : FilePath) : IO Unit := do
+def save (ctx : Context) (key : Json) (source : FilePath) (batchCount : Nat := 1) : IO Unit := do
   let some store := ctx.options.proofStore | return
   IO.FS.createDirAll store
+  StoragePlan.warn source batchCount store
   let mut files := #[]
   for suffix in #["", ".private", ".server"] do
     let path := FilePath.mk (source.toString ++ suffix)
