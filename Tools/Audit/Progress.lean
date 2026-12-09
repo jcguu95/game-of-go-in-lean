@@ -10,7 +10,12 @@ structure ProgressState where
   lastPrintMs : Nat := 0
   nodes : Option Nat := none
   leaves : Option Nat := none
+  terminalNodes : Option Nat := none
+  cutNodes : Option Nat := none
   position : Nat := 0
+  exactNodes : Option Nat := none
+  nodePosition : Nat := 0
+  leafProofsAccepted : Bool := false
   leavesProcessed : Bool := false
   rootAccepted : Bool := false
   failed : Bool := false
@@ -31,8 +36,10 @@ def showProgress (progress : Progress) (options : Options) (event : String := ""
   let elapsed := now - state.phaseStartMs
   IO.println s!"\n🕒 {stamp}  {if event.isEmpty then state.phase else event}  elapsed={elapsed / 1000}s"
   match state.nodes, state.leaves with
-  | some nodes, some leaves => IO.println s!"├─ 🌳 ✅ generated: {nodes} nodes; {leaves} leaf witnesses"
+  | some nodes, some leaves => IO.println s!"├─ 🌳 ✅ generated: {nodes} raw nodes; {leaves} distinct static leaf witnesses"
   | _, _ => IO.println "├─ 🌳 ⏳ generating/preparing; totals unknown"
+  if let some terminals := state.terminalNodes then
+    IO.println s!"├─ 🌿 raw terminal nodes: {terminals}; cut occurrences: {state.cutNodes.getD 0} (may reuse witnesses)"
   if state.phase == "leaves" then
     let total := state.leaves.getD 0
     let pct := if total == 0 then 1000 else state.position * 1000 / total
@@ -40,9 +47,16 @@ def showProgress (progress : Progress) (options : Options) (event : String := ""
       else s!"~{(total - state.position) * elapsed / state.position / 1000}s, extrapolated"
     IO.println s!"├─ 🍃 checking leaf declarations: {state.position}/{total} ({pct / 10}.{pct % 10}%); ETA={eta}"
   else
-    IO.println ("├─ 🍃 leaves: " ++ if state.leavesProcessed then
+    IO.println ("├─ 🍃 leaves: " ++ if state.leafProofsAccepted then
+      "✅ local witness proofs compiled" else if state.leavesProcessed then
       "✅ declarations processed; whole artifact acceptance pending" else "⏳ pending")
-  if state.phase == "nodes" then
+  if state.phase == "unit-nodes" then
+    let total := state.exactNodes.getD 0
+    let pct := if total == 0 then 1000 else state.nodePosition * 1000 / total
+    let eta := if state.nodePosition == 0 then "unknown (waiting for measured rate)"
+      else s!"~{(total - state.nodePosition) * elapsed / state.nodePosition / 1000}s, extrapolated"
+    IO.println s!"├─ 🔍 exact-state obligations: {state.nodePosition}/{total} ({pct / 10}.{pct % 10}%); ETA={eta}"
+  else if state.phase == "nodes" then
     IO.println s!"├─ 🔍 checking root: {state.nodes.getD 0} stored nodes; visit total, percentage and ETA unknown"
   else
     IO.println ("├─ 🔍 root: " ++ if state.rootAccepted then "✅ compiled proof accepted"
@@ -53,7 +67,10 @@ def showProgress (progress : Progress) (options : Options) (event : String := ""
     atomicJson (options.work / "audit-state.json") (Json.mkObj [
       ("timestamp_utc", toJson stamp), ("event", toJson event), ("phase", toJson state.phase),
       ("nodes", toJson state.nodes), ("leaf_witnesses", toJson state.leaves),
+      ("raw_terminal_nodes", toJson state.terminalNodes), ("raw_cut_nodes", toJson state.cutNodes),
       ("leaf_declarations_processed", toJson state.position),
+      ("local_leaf_proofs_accepted", toJson state.leafProofsAccepted),
+      ("exact_node_total", toJson state.exactNodes), ("exact_nodes_checked", toJson state.nodePosition),
       ("root_proof_accepted", toJson state.rootAccepted), ("full_proof_accepted", toJson false)])
 
 private def suffix (line marker : String) : String := (line.drop marker.length).toString.trimAscii.copy
@@ -65,7 +82,9 @@ def observe (progress : Progress) (options : Options) (line : String) : IO Unit 
     let counts ← asIO (Json.parse (suffix line "AUDIT_GENERATED_COUNTS "))
     let nodes ← asIO (counts.getObjValAs? Nat "nodes")
     let leaves ← asIO (counts.getObjValAs? Nat "leaves")
-    progress.modify fun s => {s with nodes := some nodes, leaves := some leaves, phase := "prepare", phaseStartMs := now}
+    let terminalNodes := (counts.getObjValAs? Nat "terminal_nodes").toOption
+    let cutNodes := (counts.getObjValAs? Nat "cut_nodes").toOption
+    progress.modify fun s => {s with nodes := some nodes, leaves := some leaves, terminalNodes, cutNodes, phase := "prepare", phaseStartMs := now}
     showProgress progress options "✅ generated inventory"
   else if line.startsWith "AUDIT_LEAVES_BEGIN " then
     let some total := (suffix line "AUDIT_LEAVES_BEGIN ").toNat? | return

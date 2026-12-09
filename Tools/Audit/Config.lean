@@ -30,11 +30,29 @@ structure Options where
   work : FilePath := ".audit"
   mode : String := "full"
   jobs : Nat := 1
+  /-- Independent proof compilations; each child has its own `jobs` budget. -/
+  workers : Nat := 1
+  /-- Shared, content-addressed proof artifacts. Data and checker identities bind reuse. -/
+  proofStore : Option FilePath := none
+  /-- Frozen untrusted producer inputs for cross-machine reuse. Defaults to a
+  datasets subdirectory when an explicit proof store is selected. -/
+  datasetDir : Option FilePath := none
+  /-- Explicit frozen producer input; never a proof receipt. -/
+  inputCatalog : Option FilePath := none
+  /-- Optional blob retrieval command; manifests remain in the selected store. -/
+  fetchCommand : Option String := none
+  fetchArguments : Array String := #[]
+  /-- Keep local proof modules after a successful complete audit. Interrupted
+  audits retain checkpoints regardless of this setting. -/
+  retainOleans : Bool := true
   memoryGiB : Nat := 256
   diskGiB : Nat := 500
-  hours : Nat := 168
+  /-- Zero means no time limit. A positive limit is explicitly user-selected. -/
+  hours : Nat := 0
   searchNodes : Nat := 2000000000
   exportNodes : Nat := 2000000000
+  /-- Bound independently saved proof compilations; does not change the theorem. -/
+  batchUnits : Nat := 500
   native : Bool := true
   size : Nat := 5
   targetModule : String := "FiveByFiveDraw"
@@ -44,6 +62,9 @@ structure Options where
 def Options.moduleName (options : Options) : String := options.targetModule
 
 def Options.theoremName (options : Options) : String := options.targetTheorem
+
+def Options.withinTimeLimit (options : Options) (elapsedMs : Nat) : Bool :=
+  options.hours == 0 || elapsedMs <= options.hours * 3600000
 
 def Options.points (options : Options) : Int :=
   if options.size == 1 then 0 else if options.size == 2 then 1 else if options.size == 3 then 9 else if options.size == 4 then 2 else 25
@@ -58,11 +79,24 @@ private partial def parseFlags (options : Options) : List String → IO Options
   | "--repo-dir" :: value :: rest => parseFlags {options with repo := value} rest
   | "--work-dir" :: value :: rest => parseFlags {options with work := value} rest
   | "--jobs" :: value :: rest => do parseFlags {options with jobs := ← positive value} rest
+  | "--workers" :: value :: rest => do parseFlags {options with workers := ← positive value} rest
+  | "--proof-store" :: value :: rest => parseFlags {options with proofStore := some value} rest
+  | "--dataset-dir" :: value :: rest => parseFlags {options with datasetDir := some value} rest
+  | "--input-catalog" :: value :: rest => parseFlags {options with inputCatalog := some value} rest
+  | "--fetch-command" :: value :: rest => do
+      ensure (!value.isEmpty) "Fetch command must not be empty"
+      parseFlags {options with fetchCommand := some value} rest
+  | "--fetch-arg" :: value :: rest => parseFlags {options with fetchArguments := options.fetchArguments.push value} rest
+  | "--proof-storage" :: "retain" :: rest => parseFlags {options with retainOleans := true} rest
+  | "--proof-storage" :: "temporary" :: rest => parseFlags {options with retainOleans := false} rest
   | "--memory-gib" :: value :: rest => do parseFlags {options with memoryGiB := ← positive value} rest
   | "--disk-gib" :: value :: rest => do parseFlags {options with diskGiB := ← positive value} rest
-  | "--hours" :: value :: rest => do parseFlags {options with hours := ← positive value} rest
+  | "--hours" :: value :: rest => do
+      let some hours := value.toNat? | throw (IO.userError "Expected nonnegative hours; zero disables the time limit")
+      parseFlags {options with hours} rest
   | "--search-nodes" :: value :: rest => do parseFlags {options with searchNodes := ← positive value} rest
   | "--export-nodes" :: value :: rest => do parseFlags {options with exportNodes := ← positive value} rest
+  | "--batch-units" :: value :: rest => do parseFlags {options with batchUnits := ← positive value} rest
   | "--plan" :: rest => do
     ensure (options.mode != "status") "Choose --plan or --status"
     parseFlags {options with mode := "plan"} rest
@@ -93,6 +127,7 @@ def parse (args : List String) : IO Options := do
   let mut options : Options := {work := work, size := size, targetModule := (if size == 1 then "OneByOneDraw" else if size == 2 then "TwoByTwoDraw" else if size == 3 then "ThreeByThreeDraw" else if size == 4 then "FourByFourDraw" else "FiveByFiveDraw"), targetTheorem := theoremName}
   for (key, flag) in #[
     ("GO_FORMAL_AUDIT_JOBS", "--jobs"), ("GO_FORMAL_AUDIT_MEMORY_GIB", "--memory-gib"),
+    ("GO_FORMAL_AUDIT_WORKERS", "--workers"), ("GO_FORMAL_AUDIT_PROOF_STORE", "--proof-store"),
     ("GO_FORMAL_AUDIT_DISK_GIB", "--disk-gib"), ("GO_FORMAL_AUDIT_HOURS", "--hours")] do
     if let some value ← IO.getEnv key then options ← parseFlags options [flag, value]
   options ← parseFlags options flags
@@ -101,7 +136,24 @@ def parse (args : List String) : IO Options := do
   let work ← canonical ((if options.work.isAbsolute then options.work else current / options.work).normalize)
   ensure (work != repo && !(work.toString.startsWith (repo.toString ++ "/")) &&
           !(repo.toString.startsWith (work.toString ++ "/"))) "Workspace must be outside the repository"
-  return {options with repo, work}
+  let proofStore ← match options.proofStore with
+    | none => pure none
+    | some path => do
+      let path ← canonical ((if path.isAbsolute then path else current / path).normalize)
+      ensure (path != repo && !(path.toString.startsWith (repo.toString ++ "/")))
+        "Proof storage must be outside the repository"
+      pure (some path)
+  let datasetDir ← match options.datasetDir with
+    | none => pure none
+    | some path => do
+      let path ← canonical ((if path.isAbsolute then path else current / path).normalize)
+      ensure (path != repo && !(path.toString.startsWith (repo.toString ++ "/")))
+        "Dataset storage must be outside the repository"
+      pure (some path)
+  let inputCatalog ← match options.inputCatalog with
+    | none => pure none
+    | some path => pure (some (← IO.FS.realPath (if path.isAbsolute then path else current / path)))
+  return {options with repo, work, proofStore, datasetDir, inputCatalog}
 
 def manifest (options : Options) : IO Json := do
   let pin ← jsonFile (options.repo / "tools/sanko/AUDIT.json")
@@ -116,12 +168,23 @@ def manifest (options : Options) : IO Json := do
 def resourcePlan (options : Options) (pin : Json) : Json := Json.mkObj [
   ("execute", toJson (options.mode == "full")), ("theorem", toJson options.theoremName),
   ("workspace", toJson options.work.toString), ("pin", pin), ("jobs", toJson options.jobs),
+  ("independent_proof_workers", toJson options.workers),
+  ("proof_store", toJson (options.proofStore.map FilePath.toString)),
+  ("untrusted_input_catalog", toJson (options.inputCatalog.map FilePath.toString)),
+  ("fetch_command", toJson options.fetchCommand),
+  ("fetch_arguments", toJson options.fetchArguments),
+  ("dataset_store", toJson ((options.datasetDir.orElse (fun _ => options.proofStore.map (· / "datasets"))).map FilePath.toString)),
+  ("local_proof_storage", toJson (if options.retainOleans then "retain" else "temporary until complete acceptance")),
+  ("proof_storage_warning", toJson "Retained proof modules can be very large; total size is unmeasured. --disk-gib bounds only the local workspace, not the external proof store. Temporary mode discards generated local proof modules after final acceptance; later resume/import rebuilds missing modules. An explicitly selected --proof-store still retains its bundles."),
+  ("proof_batch_units", toJson options.batchUnits),
   ("requested_per_child_address_space_gib", toJson options.memoryGiB),
   ("address_space_limit_enforced", toJson (!System.Platform.isOSX)), ("workspace_disk_gib", toJson options.diskGiB),
-  ("total_hours_limit_not_estimate", toJson options.hours), ("full_route_tested", toJson false),
+  ("time_limit_enabled", toJson (decide (options.hours > 0))),
+  ("total_hours_limit_not_estimate", if options.hours == 0 then Json.null else toJson options.hours),
+  ("full_route_tested", toJson false),
   ("cpu_cores_planning", toJson (if options.size < 5 then "1–4 for small-board validation" else "32–64")), ("ram_gib_planning", toJson (if options.size < 5 then "unmeasured; small-board validation only" else "256–512; 512 preferred")),
   ("time_planning", toJson (if options.size < 5 then "unmeasured small-board end-to-end test" else "several days or longer; unmeasured, not an upper bound")),
-  ("workers_note", toJson "Thread budget; not independent proof workers"),
+  ("workers_note", toJson "--workers bounds independent proof children; --jobs bounds threads per child. Peak RAM and speed must be measured; CPU demand can reach workers × jobs."),
   ("stages", toJson #["generate strategy and leaves", "check leaf declarations",
     "check complete root", "check final theorem and axioms"])]
 

@@ -15,6 +15,10 @@ private def expect {α : Type} (value : Except String α) : IO α :=
 private def ensure (condition : Bool) (message : String) : IO Unit :=
   unless condition do throw (IO.userError message)
 
+/-- Flush progress even when Lean's stdout is a pipe rather than a terminal. -/
+private def progress (handle : IO.FS.Handle) (message : String) : IO Unit :=
+  handle.putStrLn s!"#eval do\n  IO.println {toJson message |>.compress}\n  (← IO.getStdout).flush"
+
 private def fields (value : Json) (names : List String) : IO Unit := do
   let object ← expect value.getObj?
   let actual := object.toList.map Prod.fst
@@ -51,7 +55,7 @@ private partial def merge (names : Array String) : String :=
     let middle := names.size / 2
     "(" ++ merge (names.extract 0 middle) ++ " ++ " ++ merge (names.extract middle names.size) ++ ")"
 
-private def array (handle : IO.FS.Handle) (name element : String) (size : Nat)
+def array (handle : IO.FS.Handle) (name element : String) (size : Nat)
     (render : Nat → IO String) (privateDecl := true) : IO Unit := do
   let visibility := if privateDecl then "private " else ""
   if size ≤ 512 then
@@ -123,7 +127,7 @@ private def rootNode (size : Nat) (nodes : Array Json) (witnesses : Nat) (index 
   | _ => throw (IO.userError "Unknown root node; unfinished leaves are forbidden")
 
 private def leaf (size : Nat) (handle : IO.FS.Handle) (witness : Json) (localCount index : Nat)
-    (decision : String) : IO Unit := do
+    (decision : String) (privateCut := true) : IO Unit := do
   fields witness ["kind", "cores", "rooms", "regions"]
   let mut cores := #[]
   for core in ← items witness "cores" do
@@ -143,19 +147,109 @@ private def leaf (size : Nat) (handle : IO.FS.Handle) (witness : Json) (localCou
     regions := regions.push s!"⟨⟨{← mask size (← natural region "region")}, {← mask size (← natural region "anchors")}, {interior}⟩, ⟨{← mask size (← natural region "white")}, ∅, .white, false⟩, localPrograms, {root}⟩"
   handle.putStrLn s!"private theorem pure_valid_{index} : pure_{index}.Valid :="
   handle.putStrLn s!"  (pure_{index}.validate_correct).mp (by {decision})"
+  let visibility := if privateCut then "private " else ""
   match ← text witness "kind" with
   | "pure" =>
     ensure regions.isEmpty "Pure witness contains regions"
-    handle.putStrLn s!"private def cut_{index} : Cut {size} {size} :="
+    handle.putStrLn s!"{visibility}def cut_{index} : Cut {size} {size} :="
     handle.putStrLn s!"  .preparedPure pure_{index} pure_valid_{index}\n"
   | "regions" =>
     ensure (!regions.isEmpty) "Missing witness regions"
     handle.putStrLn s!"private def region_witness_{index} : RegionLeaf.Witness {size} {size} :="
     handle.putStrLn (s!"  ⟨pure_{index}, #[" ++ String.intercalate ",\n    " regions.toList ++ "]⟩")
     handle.putStrLn s!"private theorem local_checked_{index} : region_witness_{index}.localChecks = true := by {decision}"
-    handle.putStrLn s!"private def cut_{index} : Cut {size} {size} :="
+    handle.putStrLn s!"{visibility}def cut_{index} : Cut {size} {size} :="
     handle.putStrLn s!"  .preparedRegions region_witness_{index} pure_valid_{index} local_checked_{index}\n"
   | _ => throw (IO.userError "Static witness kind disagrees with region list")
+
+/-- Shared immutable local programs. This module performs no leaf or root
+acceptance; independent leaf modules import its data. -/
+def poolFile (data : Json) (output : FilePath) (size : Nat) : IO Unit := do
+  let nodes ← items data "local_nodes"
+  IO.FS.withFile output .write fun handle => do
+    handle.putStrLn "import GoFormal.SankoRootCertificate\nnamespace GoFormal.ImportedRoots\nopen LocalRegion SankoRootCertificate\nset_option maxHeartbeats 0"
+    array handle "localPrograms" s!"(GameSpec.DagNode (Action {size} {size}))"
+      nodes.size (localNode size nodes) false
+    handle.putStrLn "end GoFormal.ImportedRoots"
+
+/-- One bounded group of leaf proofs, reusable independently of later groups.
+No root checker is run here. Imported cut definitions contain the proved local
+conditions needed by the subsequent full-state obligations. -/
+def leafBatchFile (data : Json) (output : FilePath) (size start count : Nat)
+    (native := true) : IO Unit := do
+  let nodes ← items data "local_nodes"
+  let witnesses ← items data "static_witnesses"
+  ensure (start + count ≤ witnesses.size) "Leaf batch exceeds the witness inventory"
+  let decision := if native then "native_decide" else "decide +kernel"
+  IO.FS.withFile output .write fun handle => do
+    handle.putStrLn "import GoFormal.AuditLocalPrograms\nnamespace GoFormal.ImportedRoots\nopen LocalRegion SankoRootCertificate\nset_option maxRecDepth 16384\nset_option maxHeartbeats 0\nset_option Elab.async false"
+    progress handle s!"AUDIT_LEAF_BATCH_BEGIN {start} {count}"
+    for index in [start:start + count] do
+      leaf size handle witnesses[index]! nodes.size index decision false
+    progress handle s!"AUDIT_LEAF_BATCH_END {start} {count}"
+    handle.putStrLn "end GoFormal.ImportedRoots"
+
+/-- Raw strategy data imports the already checked leaf groups. Its declarations
+are not a root acceptance theorem; exact-state expansion and range proofs must
+still be compiled before final assembly. -/
+def rootDataFile (data : Json) (output : FilePath) (size : Nat) (winner : String)
+    (leafModules : Array String) : IO Unit := do
+  let certificates ← items data "certificates"
+  ensure (certificates.size == 1) "Expected one root certificate"
+  let cert := certificates[0]!
+  let nodes ← items cert "nodes"
+  let root ← natural cert "root"
+  let witnesses ← items data "static_witnesses"
+  ensure (root < nodes.size && (winner == "black" || winner == "white")) "Invalid root target"
+  ensure (winner != "white" || witnesses.isEmpty) "White cuts are unsupported"
+  IO.FS.withFile output .write fun handle => do
+    handle.putStrLn "import GoFormal.SankoRootCertificate\nimport GoFormal.TerminalRootCertificate"
+    for moduleName in leafModules do
+      ensure (moduleName.toList.all (fun c => ('a' ≤ c && c ≤ 'z') ||
+        ('A' ≤ c && c ≤ 'Z') || ('0' ≤ c && c ≤ '9') || c == '.' || c == '_'))
+        "Invalid leaf import name"
+      handle.putStrLn s!"import {moduleName}"
+    handle.putStrLn s!"namespace GoFormal.ImportedRoots.{if winner == "white" then "White" else "Black"}\nopen LocalRegion SankoRootCertificate\nset_option maxHeartbeats 0\nset_option maxRecDepth 16384"
+    let nodeType := if winner == "white" then "TerminalRootCertificate.Node" else "Node"
+    array handle "rawNodes" s!"({nodeType} {size} {size})" nodes.size
+      (rootNode size nodes witnesses.size) false
+    handle.putStrLn s!"def rawRoot : Nat := {root}\nend GoFormal.ImportedRoots.{if winner == "white" then "White" else "Black"}"
+
+/-- Validate producer framing and its exact requested target. This does not
+accept any strategy or leaf; the emitted obligations still need Lean proofs. -/
+def validate (data : Json) (size : Nat) (threshold : Int) (winner : String) : IO Json := do
+  fields data ["format", "rules", "status", "pending_static", "export_expansions",
+    "prefix_codes", "error", "local_nodes", "static_witnesses", "certificates"]
+  ensure ((← text data "format") == "sanko-root-2" &&
+          (← text data "rules") == "sanko-positional-superko-zero-komi") "Unsupported format or rules"
+  ensure ((← text data "status") == "complete_unverified" &&
+          (← natural data "pending_static") == 0 &&
+          (← items data "prefix_codes").isEmpty && (← get data "error").isNull) "Incomplete root data"
+  let _ ← natural data "export_expansions"
+  let certificates ← items data "certificates"
+  ensure (certificates.size == 1) "Expected one root certificate"
+  let cert := certificates[0]!
+  fields cert ["name", "rows", "cols", "winner", "threshold2", "nodes", "root"]
+  let name ← text cert "name"
+  let identifier := name.toList
+  ensure (!identifier.isEmpty && identifier.all (fun c =>
+    ('a' ≤ c && c ≤ 'z') || ('0' ≤ c && c ≤ '9') || c == '_') &&
+    ('a' ≤ identifier.head! && identifier.head! ≤ 'z')) "Invalid certificate identifier"
+  ensure ((size == 1 || size == 2 || size == 3 || size == 4 || size == 5) && (winner == "black" || winner == "white") &&
+          (← natural cert "rows") == size && (← natural cert "cols") == size &&
+          (← text cert "winner") == winner &&
+          (← expect (← get cert "threshold2").getInt?) == threshold) "Certificate target mismatch"
+  let localNodes ← items data "local_nodes"
+  let witnesses ← items data "static_witnesses"
+  let nodes ← items cert "nodes"
+  let root ← natural cert "root"
+  ensure (winner != "white" || witnesses.isEmpty) "White strategy must contain terminal leaves only"
+  ensure (!localNodes.isEmpty && !nodes.isEmpty && root < nodes.size) "Invalid local pool or root"
+  let terminals := nodes.foldl (fun total node => if node.getObjValD "kind" == toJson "leaf" then total + 1 else total) 0
+  let cuts := nodes.foldl (fun total node => if node.getObjValD "kind" == toJson "cut" then total + 1 else total) 0
+  return Json.mkObj [("nodes", toJson nodes.size), ("leaves", toJson witnesses.size),
+    ("terminal_nodes", toJson terminals), ("cut_nodes", toJson cuts),
+    ("root", toJson root), ("local_nodes", toJson localNodes.size)]
 
 /-- Writes closed data and proof obligations, never a trusted producer verdict. -/
 def file (data : Json) (sourceSha : String) (output : FilePath) (native := true) (size := 5) (threshold : Int := 49) (winner := "black") : IO Json := do
@@ -188,6 +282,7 @@ def file (data : Json) (sourceSha : String) (output : FilePath) (native := true)
   ensure (!localNodes.isEmpty && !nodes.isEmpty && root < nodes.size) "Invalid local pool or root"
   IO.println ("AUDIT_GENERATED_COUNTS " ++ (Json.mkObj [
     ("nodes", toJson nodes.size), ("leaves", toJson witnesses.size)]).compress)
+  (← IO.getStdout).flush
   let decision := if native then "native_decide" else "decide +kernel"
   IO.FS.withFile output .write fun handle => do
     handle.putStrLn s!"-- Untrusted source SHA256: {sourceSha}"
@@ -197,19 +292,20 @@ def file (data : Json) (sourceSha : String) (output : FilePath) (native := true)
       handle.putStrLn s!"def boardSize : Nat := {size}"
       handle.putStrLn s!"def boardPoints : Int := {(threshold + 1) / 2}\n"
     array handle "localPrograms" s!"(GameSpec.DagNode (Action {size} {size}))" localNodes.size (localNode size localNodes)
-    handle.putStrLn s!"#eval IO.println \"AUDIT_LEAVES_BEGIN {witnesses.size}\""
+    progress handle s!"AUDIT_LEAVES_BEGIN {witnesses.size}"
     for index in [0:witnesses.size] do
       if index > 0 && index % 256 == 0 then
-        handle.putStrLn s!"#eval IO.println \"AUDIT_LEAF_POSITION {index}/{witnesses.size}\""
+        progress handle s!"AUDIT_LEAF_POSITION {index}/{witnesses.size}"
       leaf size handle witnesses[index]! localNodes.size index decision
-    handle.putStrLn s!"#eval IO.println \"AUDIT_LEAVES_END {witnesses.size}\""
+    progress handle s!"AUDIT_LEAVES_END {witnesses.size}"
     let stem := if winner == "white" then "audit_white_root" else "audit_root"
     let nodeType := if winner == "white" then "TerminalRootCertificate.Node" else "Node"
     let checker := if winner == "white" then "TerminalRootCertificate.checkRoot .white" else "checkRoot"
     let sound := if winner == "white" then "TerminalRootCertificate.root_sound .white" else "root_sound"
     array handle (stem ++ "_nodes") s!"({nodeType} {size} {size})" nodes.size (rootNode size nodes witnesses.size) false
-    handle.putStrLn "#eval IO.println \"AUDIT_ROOT_CHECK_BEGIN\""
+    progress handle "AUDIT_ROOT_CHECK_BEGIN"
     handle.putStrLn s!"theorem {stem}_checked : {checker} ({threshold}) {stem}_nodes {root} = true := by {decision}"
+    progress handle "AUDIT_ROOT_CHECK_END"
     handle.putStrLn s!"theorem {stem}_strategy : Nonempty ((Rules.sanko.playoutSpec rfl {size} {size}).Certificate"
     handle.putStrLn s!"    .{winner} (Outcome.ThresholdWin .{winner} ({threshold})) (State.initial : State {size} {size})"
     handle.putStrLn s!"    (State.initial : State {size} {size}).terminationRank) :="

@@ -1,5 +1,12 @@
 # Auditing the named 5×5 theorem
 
+The incremental 1×1–4×4 route is described in
+[IncrementalAuditDesign.md](IncrementalAuditDesign.md). Complete 1×1–3×3
+audits passed with an earlier incremental implementation; 4×4 remains
+unaccepted. Actual expansion-prefix SIGINT/resume completed a 1×1 Go fixture
+in v46. The legacy 5×5 route below has not been migrated to the new prefix and
+proof-batch mechanism, and has not completed a full audit.
+
 The entry is a project-defined Lake script:
 
 ```sh
@@ -46,6 +53,17 @@ Lake may bootstrap its own Lean toolchain and package dependencies first.
 These tools prepare and execute the proof pipeline. Python is not a dependency
 of `lake run audit`. Dependency setup time is separate from game search and
 proof-checking time; a setup or linking failure is not a passed theorem.
+
+An existing SDK can supply Lean/Lake when Elan is absent only after verifying
+the pinned Lean release and commit and the Lake release. An explicitly selected
+`--input-catalog PATH` can supply frozen Rust output without recompiling its
+producer. The catalog declares `version: 1`, the complete `pin` from AUDIT.json,
+`size`, `points`, and `black`/`white` descriptors with `name`, `sha256`, and
+`bytes`. Files are retrieved beside the catalog or through `--fetch-command`.
+These remain untrusted inputs: all Lean leaf/node checks, final theorem assembly,
+and axiom checks still run. Wrong contexts or damaged input fail rather than
+being accepted. Catalog transport/rejection tests passed; integration status is
+tracked separately in the incremental audit evidence.
 
 **The complete 5×5 audit has not been run.** All 12,203,146 static
 leaf witnesses from the completed campaign were checked, but that campaign

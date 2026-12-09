@@ -13,8 +13,81 @@ require mathlib from git
 @[default_target]
 lean_lib GoFormal where
   roots := #[`GoFormal.GoSemantics, `GoFormal.GameResult, `GoFormal.FiveByFiveResult]
-  globs := #[.one `GoFormal.GoSemantics, .one `GoFormal.GameResult,
-    .one `GoFormal.FiveByFiveResult]
+  -- Register the reusable dependency closure so fresh builds do not rely on
+  -- pre-existing local .oleans. Generated concrete audit modules stay separate.
+  globs := #[
+    .one `GoFormal.AreaUpperStrategy,
+    .one `GoFormal.Board,
+    .one `GoFormal.BoardValidity,
+    .one `GoFormal.BoardValues,
+    .one `GoFormal.BoundedLocalRegion,
+    .one `GoFormal.CaptureInvariant,
+    .one `GoFormal.CaptureProperties,
+    .one `GoFormal.CaptureSafety,
+    .one `GoFormal.Certificate,
+    .one `GoFormal.CertificateBudget,
+    .one `GoFormal.CheckedChunks,
+    .one `GoFormal.DagChecker,
+    .one `GoFormal.Executable,
+    .one `GoFormal.FastBoard,
+    .one `GoFormal.FastSankoFrame,
+    .one `GoFormal.FiveByFive,
+    .one `GoFormal.FiveByFiveResult,
+    .one `GoFormal.FiveByFiveValue,
+    .one `GoFormal.GameResult,
+    .one `GoFormal.GameValue,
+    .one `GoFormal.GoGameResult,
+    .one `GoFormal.GoSemantics,
+    .one `GoFormal.GuardedStrategyJoin,
+    .one `GoFormal.HealthyRooms,
+    .one `GoFormal.HistoryFilter,
+    .one `GoFormal.HistoryFilterExceptions,
+    .one `GoFormal.ImportedCertificates,
+    .one `GoFormal.KomiStrategy,
+    .one `GoFormal.KomiTransfer,
+    .one `GoFormal.LocalRegion,
+    .one `GoFormal.Play,
+    .one `GoFormal.PlayoutBackend,
+    .one `GoFormal.Properties,
+    .one `GoFormal.PureEyeFamily,
+    .one `GoFormal.PureEyeLeaf,
+    .one `GoFormal.PureEyePreservation,
+    .one `GoFormal.PureEyeScoring,
+    .one `GoFormal.PureEyeStrategy,
+    .one `GoFormal.RankedDagChecker,
+    .one `GoFormal.RegionBlackBridge,
+    .one `GoFormal.RegionComposition,
+    .one `GoFormal.RegionCorrespondence,
+    .one `GoFormal.RegionInterior,
+    .one `GoFormal.RegionLeaf,
+    .one `GoFormal.RegionOutside,
+    .one `GoFormal.RegionPromotion,
+    .one `GoFormal.RegionWhiteBridge,
+    .one `GoFormal.RegionWorld,
+    .one `GoFormal.RegionWorldMoves,
+    .one `GoFormal.RoomReserve,
+    .one `GoFormal.RootHistory,
+    .one `GoFormal.RuleProfiles,
+    .one `GoFormal.Rules,
+    .one `GoFormal.SankoCheckedFrameRows,
+    .one `GoFormal.SankoFrame,
+    .one `GoFormal.SankoInitialRoot,
+    .one `GoFormal.SankoOpening,
+    .one `GoFormal.SankoRootCertificate,
+    .one `GoFormal.SankoTransitions,
+    .one `GoFormal.SankoValidFrame,
+    .one `GoFormal.ScoreBounds,
+    .one `GoFormal.Scoring,
+    .one `GoFormal.Spec,
+    .one `GoFormal.StateEquality,
+    .one `GoFormal.StaticHistory,
+    .one `GoFormal.StaticPassSafety,
+    .one `GoFormal.StrategyBounds,
+    .one `GoFormal.StrategyTransfer,
+    .one `GoFormal.TerminalRootCertificate,
+    .one `GoFormal.Termination,
+    .one `GoFormal.UnitDagChecker,
+    .one `GoFormal.UnitDagCheckerSmoke]
 
 lean_lib AuditTools where
   roots := #[`Tools.Audit.Main]
@@ -27,7 +100,7 @@ lean_exe goAudit where
 builds do not generate certificates. The complete audit has not been run. -/
 script audit args do
   if args == ["--help"] then
-    IO.println "lake run audit GoFormal/FiveByFiveDraw.lean GoFormal.FiveByFive.draw [--plan|--status] [--jobs N --memory-gib N --disk-gib N --hours N --work-dir PATH]"
+    IO.println "lake run audit GoFormal/FiveByFiveDraw.lean GoFormal.FiveByFive.draw [--plan|--status] [--workers N --jobs N --batch-units N --proof-store PATH --proof-storage retain|temporary --memory-gib N --disk-gib N --hours N --work-dir PATH]"
     return 0
   let file :: theoremName :: _ := args | do
     IO.eprintln "Expected filename and theorem name. Use lake run audit --help."

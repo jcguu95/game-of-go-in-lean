@@ -28,6 +28,27 @@ def main (args : List String) : IO Unit := do
   let options ← parse (args ++ ["--plan", "--jobs", "32", "--memory-gib", "2",
     "--disk-gib", "1", "--hours", "1"])
   ensure (options.jobs == 32 && options.mode == "plan") "CLI resource parsing"
+  ensure ((← parse (args ++ ["--batch-units", "1000"])).batchUnits == 1000) "Proof batch parsing"
+  ensure ((← parse (args ++ ["--workers", "3", "--jobs", "2"])).workers == 3)
+    "Independent proof worker parsing"
+  rejects (do let _ ← parse (args ++ ["--workers", "0"]); pure ())
+  ensure ((← parse (args ++ ["--proof-store", (work / "proofs").toString])).proofStore ==
+    some (work / "proofs")) "Portable proof storage parsing"
+  ensure (!(← parse (args ++ ["--proof-storage", "temporary"])).retainOleans &&
+    (← parse (args ++ ["--proof-storage", "retain"])).retainOleans)
+    "Proof retention mode parsing"
+  rejects (do let _ ← parse (args ++ ["--proof-store", (repo / "unsafe").toString]); pure ())
+  rejects (do let _ ← parse (args ++ ["--batch-units", "0"]); pure ())
+  let fetch ← parse (args ++ ["--fetch-command", "/bin/custom-fetch", "--fetch-arg", "first", "--fetch-arg", "with spaces"])
+  ensure (fetch.fetchCommand == some "/bin/custom-fetch" && fetch.fetchArguments == #["first", "with spaces"])
+    "Custom fetch arguments were not preserved"
+  ensure ((← parse (args ++ ["--dataset-dir", (work / "datasets").toString])).datasetDir == some (work / "datasets"))
+    "Dataset directory parsing"
+  rejects (do let _ ← parse (args ++ ["--dataset-dir", (repo / "unsafe").toString]); pure ())
+  let unlimited ← parse (args ++ ["--hours", "0"])
+  ensure ((← parse args).hours == 0 && unlimited.withinTimeLimit 999999999999)
+    "An unspecified or disabled time limit must not expire"
+  ensure (!options.withinTimeLimit 3600001) "Explicit time limit was ignored"
   ensure (!(← work.pathExists)) "Plan created a workspace"
   rejects (do let _ ← parse (args ++ ["--jobs", "0"]); pure ())
   rejects (do let _ ← parse (args ++ ["--plan", "--status"]); pure ())
@@ -44,6 +65,10 @@ def main (args : List String) : IO Unit := do
   ensure (nativeAxioms.size == 3) "Pinned Lean native axiom parsing"
   ensure (nativeAxiomAllowed "ImportedRoots.audit_root_checked._native.native_decide.ax_1" 0)
     "Relative native axiom name rejected"
+  ensure (nativeAxiomAllowed "ImportedRoots.Black.Range_0_2.checked._native.native_decide.ax_1_1" 0
+    #["ImportedRoots.Black.Range_0_2.checked"]) "Known independent range proof rejected"
+  ensure (!(nativeAxiomAllowed "ImportedRoots.Black.Range_2_2.checked._native.native_decide.ax_1_1" 0
+    #["ImportedRoots.Black.Range_0_2.checked"])) "Unlisted range proof accepted"
   rejects (do let _ ← finalAxioms nativeReport "GoFormal.OneByOne.draw" false 0; pure ())
   ensure (nativeAxiomAllowed "pure_valid_0._native.native_decide.ax_1" 1) "Known leaf native axiom rejected"
   ensure (nativeAxiomAllowed "GoFormal.ImportedRoots.pure_valid_0._native.native_decide.ax_1✝" 1)
@@ -69,6 +94,9 @@ def main (args : List String) : IO Unit := do
   let first ← IO.FS.readFile receipt
   let _ ← run
   ensure ((← IO.FS.readFile receipt) == first) "Matching checkpoint was not reused"
+  let relaxed ← context {options with mode := "full", hours := 0, memoryGiB := 3} pin
+  let _ ← stage relaxed "copy-metadata" "/usr/bin/cp" #[input.toString, output.toString] work #[output] #[input]
+  ensure ((← IO.FS.readFile receipt) == first) "Resource changes invalidated completed evidence"
   IO.FS.writeFile output "corrupt\n"
   let corrupt ← status options pin
   let stages ← asIO (corrupt.getObjValAs? (Array Json) "stages")

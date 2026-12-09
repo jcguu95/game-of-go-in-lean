@@ -17,7 +17,7 @@ def main (args : List String) : IO UInt32 := do
       return 0
     | _ => pure ()
     if args.contains "--help" then
-      IO.println "lake run audit GoFormal/FiveByFiveDraw.lean GoFormal.FiveByFive.draw [--plan|--status] [--jobs N --memory-gib N --disk-gib N --hours N --work-dir PATH]"
+      IO.println "lake run audit GoFormal/FiveByFiveDraw.lean GoFormal.FiveByFive.draw [--plan|--status] [--workers N --jobs N --batch-units N --proof-store PATH --dataset-dir PATH --input-catalog PATH --fetch-command CMD --fetch-arg ARG --proof-storage retain|temporary --memory-gib N --disk-gib N --hours N --work-dir PATH]"
       return 0
     let options ← parse args
     let pin ← manifest options
@@ -25,7 +25,7 @@ def main (args : List String) : IO UInt32 := do
       IO.println s!"🕒 {← timestamp}  validating retained evidence; hashing large files can take time"
       IO.println (← status options pin).pretty
       return 0
-    IO.println "WARNING: COMPLETE GAME AUDIT. The full route is untested. Generates large certificates, invokes Lean checks, and can require several days or longer. All generated data stays outside the source repository."
+    IO.println "WARNING: COMPLETE GAME AUDIT. Generates certificates and checks the final theorem. Warm-cache 1x1-3x3 audits have passed; 4x4-5x5 full resource requirements remain unmeasured and may be substantial. All generated data stays outside the source repository."
     IO.println (resourcePlan options pin).pretty
     (← IO.getStdout).flush
     if options.mode == "plan" then return 0
