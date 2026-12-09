@@ -1,0 +1,92 @@
+{
+  "report_sha256": "1ae1a4e0494cbd8783b0542c634b3d76e0fc68cbd55e1611193f8fac6c5a189d",
+  "scope": "OD controller/storage/progress tests and real public selected-node audit with live and terminal checked count 1/1; not complete-board acceptance",
+  "result": {
+    "status": "passed",
+    "source_sha256": {
+      "Tools/Audit/StoragePlan.lean": "7b5e51864e1f03d6e9fc927b431e7fa91eca5aad1cdf4cc9fcd66a6f3051b536",
+      "Tools/Audit/StoragePlanTest.lean": "16287f3b546d374e2a885f94b14ec03f4c7d90b8e30402c5a0a2d13b8a6a735d",
+      "Tools/Audit/Progress.lean": "532f5d25fc4ea103a5b5693a66fadb6a4c98c0546fac59fc176a5e3ece05ef6d",
+      "Tools/Audit/ProgressTest.lean": "64d5e791e8696b8c183bf167916c31b97f7e76d93df6a671d1ab2dd7a6c274c7",
+      "Tools/Audit/ProofStore.lean": "b0924beb16d6ed7b225b203b231e783cfbb3adce68bb21a9778b8007478ddedf",
+      "Tools/Audit/Batches.lean": "f7f4b2d4336bfe9af02fdeec95e150fbf5544aea7895428fcbd5d574d93f7f65",
+      "Tools/Audit/Runner.lean": "fe5eb6e62484df4b9d2e25a848cd2375b5fc74468c739ed64295a9b1a60df12d",
+      "Tools/Audit/BatchPipeline.lean": "294023bc6aef06dd0e9d5be31da9a3d56ef83e55c85248a6869ec731f5ceec30",
+      "Tools/Audit/Pipeline.lean": "46435bc48935ef92a9e51673689b584bc840e6beb080b075dcda0d1a96752ded",
+      "Tools/Audit/ProofRetention.lean": "ed88a979991d030459998fa55a5c3a2d038d129cc75f370f3f19ac2fbaee6fd3"
+    },
+    "public_seconds": 75.582,
+    "storage_plans": [
+      {
+        "destination": "/home/guujincheng/projects/storage-public-v68-store",
+        "filesystem_available_bytes": 184862543872,
+        "is_upper_bound": false,
+        "phase_batch_count": 1,
+        "sample_bundle_bytes": 10560,
+        "sample_bundle_files": 1,
+        "uniform_batch_estimate_bytes": 10560,
+        "warning": "Measured one compiled bundle. Equal-size extrapolation for this phase only; not a total audit size or upper bound. Excludes producer data, dependencies, and existing store contents. Filesystem free space is not a storage quota. Retained olean files can be very large."
+      }
+    ],
+    "partial_report": {
+      "white_generated_inputs": {
+        "skipped_side": "White",
+        "partial": true,
+        "full_proof_accepted": false,
+        "counts": {
+          "terminal_nodes": 1,
+          "root": 2,
+          "nodes": 3,
+          "local_nodes": 1,
+          "leaves": 0,
+          "cut_nodes": 0
+        }
+      },
+      "unconditional": false,
+      "theorem": "GoFormal.OneByOne.draw",
+      "status": "partial",
+      "phase": "nodes",
+      "partition_index": 0,
+      "partition_count": 1,
+      "generated_inputs": {
+        "phase": "nodes",
+        "partial": true,
+        "full_proof_accepted": false,
+        "expanded_units": {
+          "terminal_nodes": 2,
+          "root": 3,
+          "nodes": 4,
+          "cut_nodes": 0
+        },
+        "counts": {
+          "terminal_nodes": 1,
+          "root": 2,
+          "nodes": 3,
+          "local_nodes": 1,
+          "leaves": 0,
+          "cut_nodes": 0
+        }
+      },
+      "full_proof_accepted": false
+    },
+    "progress_state": {
+      "timestamp_utc": "2026-12-09T09:47:16.609178000[UTC]",
+      "root_proof_accepted": false,
+      "raw_terminal_nodes": 1,
+      "raw_cut_nodes": 0,
+      "phase": "partial-complete",
+      "partial_proof_phase": "nodes",
+      "nodes": 3,
+      "local_leaf_proofs_accepted": true,
+      "leaf_witnesses": 0,
+      "leaf_declarations_processed": 0,
+      "full_proof_accepted": false,
+      "exact_nodes_checked": 1,
+      "exact_node_total": 4,
+      "event": "\u2705 proof batch committed: AuditBlackRange_1_1",
+      "assigned_proofs_compiled": true,
+      "assigned_obligation_total": 1
+    },
+    "scope": "Measured bundle capacity warnings and actual public selected-node compilation; not full-board acceptance"
+  }
+}

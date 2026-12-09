@@ -2,9 +2,11 @@
 
 The incremental 1×1–4×4 route is described in
 [IncrementalAuditDesign.md](IncrementalAuditDesign.md). Complete 1×1–3×3
-audits passed with an earlier incremental implementation; 4×4 remains
-unaccepted. Actual expansion-prefix SIGINT/resume completed a 1×1 Go fixture
-in v46. The legacy 5×5 route below has not been migrated to the new prefix and
+audits passed in a clean checkout of the latest storage/progress implementation;
+see [the verified report](../evidence/incremental-fresh-clone-v69.json).
+4×4 remains unaccepted. Actual public-entry SIGINT/resume, two-host proof
+assembly, overlap deduplication, and damaged/missing bundle rebuilding passed
+the tests linked in [IncrementalAuditDesign.md](IncrementalAuditDesign.md). The legacy 5×5 route below has not been migrated to the new prefix and
 proof-batch mechanism, and has not completed a full audit.
 
 The entry is a project-defined Lake script:

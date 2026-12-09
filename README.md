@@ -70,7 +70,8 @@ Rust search before complete certificate export still restarts. `--batch-units` c
 proof and expansion checkpoint granularity. `--workers` selects independent proof children and
 `--jobs` selects threads per child; speedup and total RAM must be measured.
 `--proof-store PATH` retains dependency-bound compiled proof bundles in shared
-storage; its new integration is still under test. Use a normal filesystem for
+storage; two-host assembly, overlap deduplication and damaged/missing bundle
+rebuilding have passed public-entry tests. Use a normal filesystem for
 `--work-dir` when the shared store cannot support Lean's package-cache symlinks.
 `--proof-storage temporary` keeps checkpoints during the run, then discards
 generated local proof modules after complete acceptance; later imports or resume
@@ -95,3 +96,11 @@ reports a **5×6 value of 4** under these scoring/repetition rules and leaves
 [Audit details](docs/ReproducibleFullAudit.md) ·
 [Incremental small-board measurement evidence](evidence/incremental-small-board-audits.json) ·
 [Public frozen-input audit evidence](evidence/incremental-public-entry-v51.json)
+
+The latest clean-checkout regression passed all three complete public audits in
+**115.6, 132.6 and 394.9 seconds**, using frozen Rust inputs and warm dependencies.
+It also verified final progress and retained generated proof/data sizes of
+**0.34, 3.37 and 11.47 MiB**; these exclude dependency caches and producer inputs.
+[Verified report](evidence/incremental-fresh-clone-v69.json).
+Before retaining each compiled proof bundle, the controller prints its measured
+size and a phase-only extrapolation; this is not a full-audit upper bound.
