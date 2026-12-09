@@ -1,0 +1,143 @@
+{
+  "report_sha256": "289663a2081d967cd0003bbe5e598c0fde247a4c2942ff2783b6a7f9dfac74a0",
+  "verification": "SHA256-verified report from successful OD compute job; selected-node recompilation asserted after both corrupt and missing primary proof artifact",
+  "scope": "Corrupt and missing primary olean from a copied cross-host proof store: actual public selected-node recompilation; original accepted stores untouched",
+  "result": {
+    "status": "passed",
+    "source_sha256": {
+      "Tools/Audit/Config.lean": "23af6ebd5192cf1045373da7f2c5fc6de312c752ceb2a20597505ce7e8aeae4d",
+      "Tools/Audit/Batches.lean": "25d34268cadf6756eacd3534e0b4ecc537fefd347ec485b2e04dea58ec4e417c",
+      "Tools/Audit/BatchPipeline.lean": "44365f75760110819dfd4cf265d7f1869da44afdc340ea9181a62a0adb861ee8",
+      "Tools/Audit/Pipeline.lean": "9e1effb3dbaff97375b93373c8d122a9bab0c77c9ec709387630b50094c5393a",
+      "Tools/Audit/Main.lean": "9009cfa41d695ce61c5f5b2fd9916be3efd9e878a2dff99cfd0fe675368ba482",
+      "Tools/Audit/AssignmentTest.lean": "484123d9f8263b09dd5567756cbfbc25fd9e8eed7f1dfe05bc60e862958ea45e"
+    },
+    "scope": "Corrupt and missing primary olean from a copied cross-host proof store: actual public selected-node recompilation; original accepted stores untouched",
+    "results": [
+      {
+        "mode": "corrupt",
+        "seconds": 77.084,
+        "report": {
+          "white_generated_inputs": {
+            "skipped_side": "White",
+            "partial": true,
+            "full_proof_accepted": false,
+            "counts": {
+              "terminal_nodes": 1,
+              "root": 2,
+              "nodes": 3,
+              "local_nodes": 1,
+              "leaves": 0,
+              "cut_nodes": 0
+            }
+          },
+          "unconditional": false,
+          "theorem": "GoFormal.OneByOne.draw",
+          "status": "partial",
+          "phase": "nodes",
+          "partition_index": 0,
+          "partition_count": 1,
+          "generated_inputs": {
+            "phase": "nodes",
+            "partial": true,
+            "full_proof_accepted": false,
+            "expanded_units": {
+              "terminal_nodes": 2,
+              "root": 3,
+              "nodes": 4,
+              "cut_nodes": 0
+            },
+            "counts": {
+              "terminal_nodes": 1,
+              "root": 2,
+              "nodes": 3,
+              "local_nodes": 1,
+              "leaves": 0,
+              "cut_nodes": 0
+            }
+          },
+          "full_proof_accepted": false
+        },
+        "assignment": {
+          "status": "assigned-proofs-compiled",
+          "side": "Black",
+          "selected_batches": [
+            "AuditBlackRange_1_1"
+          ],
+          "phase": "nodes",
+          "partition_index": 0,
+          "partition_count": 1,
+          "manifest": "1fc47094efdbced9747c25cd2db5cee19ccf8fddcb2fff2d202e18b1d9d82f01",
+          "full_proof_accepted": false
+        },
+        "rebuilt_artifact": {
+          "sha256": "1e15c358b163daba5c063b276c540c10438adca75a3c043ccbd8871199b07893",
+          "name": "1e15c358b163daba5c063b276c540c10438adca75a3c043ccbd8871199b07893-proof.olean",
+          "bytes": 10560
+        }
+      },
+      {
+        "mode": "missing",
+        "seconds": 77.582,
+        "report": {
+          "white_generated_inputs": {
+            "skipped_side": "White",
+            "partial": true,
+            "full_proof_accepted": false,
+            "counts": {
+              "terminal_nodes": 1,
+              "root": 2,
+              "nodes": 3,
+              "local_nodes": 1,
+              "leaves": 0,
+              "cut_nodes": 0
+            }
+          },
+          "unconditional": false,
+          "theorem": "GoFormal.OneByOne.draw",
+          "status": "partial",
+          "phase": "nodes",
+          "partition_index": 0,
+          "partition_count": 1,
+          "generated_inputs": {
+            "phase": "nodes",
+            "partial": true,
+            "full_proof_accepted": false,
+            "expanded_units": {
+              "terminal_nodes": 2,
+              "root": 3,
+              "nodes": 4,
+              "cut_nodes": 0
+            },
+            "counts": {
+              "terminal_nodes": 1,
+              "root": 2,
+              "nodes": 3,
+              "local_nodes": 1,
+              "leaves": 0,
+              "cut_nodes": 0
+            }
+          },
+          "full_proof_accepted": false
+        },
+        "assignment": {
+          "status": "assigned-proofs-compiled",
+          "side": "Black",
+          "selected_batches": [
+            "AuditBlackRange_1_1"
+          ],
+          "phase": "nodes",
+          "partition_index": 0,
+          "partition_count": 1,
+          "manifest": "1fc47094efdbced9747c25cd2db5cee19ccf8fddcb2fff2d202e18b1d9d82f01",
+          "full_proof_accepted": false
+        },
+        "rebuilt_artifact": {
+          "sha256": "1e15c358b163daba5c063b276c540c10438adca75a3c043ccbd8871199b07893",
+          "name": "1e15c358b163daba5c063b276c540c10438adca75a3c043ccbd8871199b07893-proof.olean",
+          "bytes": 10560
+        }
+      }
+    ]
+  }
+}

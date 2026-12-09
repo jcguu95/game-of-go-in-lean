@@ -344,3 +344,14 @@ final theorem accepted. Tests covered a selected leaf (1/1), selected exact-stat
 nodes (2/2), and unchanged global ordinal handling for full audits. This targeted
 check is not a fresh full-board acceptance of the changed controller.
 See `evidence/incremental-partial-progress-v61.json`.
+
+## Recovery of a copied cross-host proof store (v62)
+
+On 17221.od, a copy of the previously accepted cross-host partition store was
+used to test a deliberately corrupt primary olean and then a missing primary
+olean. Each case ran the real public selected-node audit, reported
+`AUDIT_PROOF_STORE_REBUILD`, recompiled and committed `AuditBlackRange_1_1`,
+and verified the regenerated artifact digest. The partial report did not
+accept the final theorem. Elapsed command times, including fresh workspace
+preparation, were 77.084 and 77.582 seconds. Original accepted stores were not
+modified. See `evidence/incremental-proof-recovery-v62.json`.
