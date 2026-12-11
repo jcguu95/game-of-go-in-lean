@@ -178,10 +178,138 @@ theorem miai_response_certificate {g : Geometry rows cols} {anchor : Core rows c
     rw [responseFacts.passes]
     omega
 
+/-- When it is already the owner's turn, the first connection point can be
+played immediately. The proof includes actual capture, history and scoring. -/
+theorem owner_connection_certificate {g : Geometry rows cols} {anchor : Core rows cols}
+    {w : FuegoMiaiConnection.Witness rows cols} {owner : Color} {komi2 : Int}
+    {s : State rows cols}
+    (holds : Holds g owner s.board) (seed : anchor.seed = w.anchor)
+    (valid : s.board.HasLiberties) (connections : w.Valid owner s.board)
+    (ownerTurn : s.toMove = owner) (playing : s.phase = .playing)
+    (connectionHistory : s.territoryProtected owner {w.first, w.second})
+    (eyeHistory : s.territoryProtected owner g.territory)
+    (outside : w.first ∉ g.territory)
+    (score : ∀ u, s.play? Rules.sanko (.place w.first) = some u →
+      u.board.component w.anchor = u.board.component w.block →
+      AreaSufficient (absorb g anchor (u.board.component w.block)) owner komi2) :
+    ∃ u, s.play? Rules.sanko (.place w.first) = some u ∧
+      Nonempty ((Rules.sanko.playoutSpec rfl rows cols).Certificate owner
+        (Outcome.ThresholdWin owner komi2) u u.terminationRank) := by
+  obtain ⟨u, step, connected⟩ := FuegoMiaiConnection.legal_connection
+    (by simpa [ownerTurn] using connections) playing
+    (by simpa [ownerTurn] using connectionHistory)
+  have facts := State.sanko_stone_facts step
+  have holdsAfter : Holds g owner u.board := by
+    rw [facts.board, ownerTurn]
+    exact FuegoMiaiConnection.eyes_preserved_by_external_connection holds outside facts.empty
+  have historyAfter : u.territoryProtected owner g.territory := by
+    apply State.sanko_step_territory_protected playing eyeHistory step
+    intro q _ occupied
+    rw [facts.board, ownerTurn]
+    exact Board.placeAndCapture_retains_own facts.empty occupied
+  refine ⟨u, step, connected_certificate u holdsAfter ?_
+    (score u step connected) facts.phase (State.sanko_step_hasLiberties valid step)
+    historyAfter ?_ ?_⟩
+  · rw [seed]
+    exact connected.symm
+  · rw [facts.passes]
+    omega
+  · unfold State.staticContinuesFor
+    rw [facts.passes]
+    omega
+
+/-- Full miai leaf cut at the original opponent-turn position. It covers
+every legal placement, pass and resignation, then uses a real owner connection
+and the proved pure-eye cleanup strategy. Score bounds remain explicit. -/
+theorem miai_certificate {g : Geometry rows cols} {anchor : Core rows cols}
+    {w : FuegoMiaiConnection.Witness rows cols} {owner : Color} {komi2 : Int}
+    (s : State rows cols) (playing : s.phase = .playing)
+    (holds : Holds g owner s.board) (chosen : anchor ∈ g.cores)
+    (seed : anchor.seed = w.anchor) (valid : s.board.HasLiberties)
+    (connections : w.Valid owner s.board) (opponentTurn : s.toMove = owner.other)
+    (connectionHistory : s.territoryProtected owner {w.first, w.second})
+    (eyeHistory : s.territoryProtected owner g.territory)
+    (outsideFirst : w.first ∉ g.territory) (outsideSecond : w.second ∉ g.territory)
+    (passes : s.consecutivePasses ≤ 1) (continues : s.staticContinuesFor owner)
+    (score : ∀ m t, s.play? Rules.sanko m = some t →
+      ∀ p u, (p = w.first ∨ p = w.second) →
+      t.play? Rules.sanko (.place p) = some u →
+      u.board.component w.anchor = u.board.component w.block →
+      AreaSufficient (absorb g anchor (u.board.component w.block)) owner komi2) :
+    Nonempty ((Rules.sanko.playoutSpec rfl rows cols).Certificate owner
+      (Outcome.ThresholdWin owner komi2) s s.terminationRank) := by
+  classical
+  have positive := s.terminationRank_pos playing
+  have ownDifferent : s.toMove ≠ owner := by
+    rw [opponentTurn]
+    cases owner <;> decide
+  cases rank : s.terminationRank with
+  | zero => omega
+  | succ n =>
+    have passStep : s.play? Rules.sanko .pass =
+        some (s.advance Rules.sanko s.board s.prisoners true) := by
+      simp [State.play?, playing, Rules.sanko]
+    refine ⟨.respond (by simpa using ownDifferent) ⟨.pass, _, passStep⟩
+      (fun m t step => Classical.choice ?_)⟩
+    cases m with
+    | resign =>
+      have finished : t.phase = .finished (.resigned s.toMove) := by
+        rw [State.sanko_resign_target playing step]
+      refine ⟨.stop ⟨.resigned s.toMove, finished⟩ ⟨.resigned s.toMove, finished⟩ ?_⟩
+      intro result atResult
+      have equal : result = .resigned s.toMove := Phase.finished.inj (atResult.symm.trans finished)
+      simpa [equal, Outcome.ThresholdWin, opponentTurn]
+    | place played =>
+      obtain ⟨p, u, choice, response, cert⟩ := miai_response_certificate holds chosen seed
+        valid connections opponentTurn step connectionHistory eyeHistory outsideFirst outsideSecond
+        (score (.place played) t step)
+      have facts := State.sanko_stone_facts step
+      have turn : t.toMove = owner := by simpa [opponentTurn] using facts.toMove
+      have tPositive := t.terminationRank_pos facts.phase
+      have progress := State.sanko_step_rank_lt step
+      cases n with
+      | zero => omega
+      | succ k =>
+        refine ⟨.choose (by simp [turn]) (.place p) ⟨u, response⟩ ?_⟩
+        intro v successor
+        have same : v = u := Option.some.inj (successor.symm.trans response)
+        subst v
+        have progressAgain := State.sanko_step_rank_lt response
+        exact (Classical.choice cert).weaken (by omega)
+    | pass =>
+      have passFacts := State.sanko_pass_facts playing step
+      have targetPlaying := State.safe_opponent_pass_keeps_playing playing passes ownDifferent continues step
+      have turn : t.toMove = owner := by simpa [opponentTurn] using passFacts.toMove
+      have historyAfter {points : Finset (Point rows cols)}
+          (history : s.territoryProtected owner points) : t.territoryProtected owner points := by
+        apply State.sanko_step_territory_protected playing history step
+        intro q _ occupied
+        rw [passFacts.board]
+        exact occupied
+      obtain ⟨u, response, cert⟩ := owner_connection_certificate
+        (by simpa [passFacts.board] using holds) seed
+        (by simpa [passFacts.board] using valid)
+        (by simpa [passFacts.board] using connections) turn targetPlaying
+        (historyAfter connectionHistory) (historyAfter eyeHistory) outsideFirst
+        (fun u response connected => score .pass t step w.first u (Or.inl rfl) response connected)
+      have tPositive := t.terminationRank_pos targetPlaying
+      have progress := State.sanko_step_rank_lt step
+      cases n with
+      | zero => omega
+      | succ k =>
+        refine ⟨.choose (by simp [turn]) (.place w.first) ⟨u, response⟩ ?_⟩
+        intro v successor
+        have same : v = u := Option.some.inj (successor.symm.trans response)
+        subst v
+        have progressAgain := State.sanko_step_rank_lt response
+        exact (Classical.choice cert).weaken (by omega)
+
 #print axioms enlarge_holds
 #print axioms secure_points_expand
 #print axioms certificate
 #print axioms absorb_holds
 #print axioms connected_certificate
 #print axioms miai_response_certificate
+#print axioms owner_connection_certificate
+#print axioms miai_certificate
 end GoFormal.FuegoSafeExtension
