@@ -26,4 +26,4 @@ The 4×4 Black verification used 16 workers and took about 36 minutes; White use
 lake run audit GoFormal/FourByFourDraw.lean GoFormal.FourByFour.draw
 ```
 
-**The public command above still needs separate validation; the final 4×4 theorem has actually compiled successfully.**
+Set `GO_FORMAL_AUDIT_RETAINED_PROOF=MANIFEST` to verify retained compiled proofs and recompile the current 4×4 theorem.

@@ -103,7 +103,7 @@ lean_exe goAudit where
 builds do not generate certificates. The complete audit has not been run. -/
 script audit args do
   if args == ["--help"] then
-    IO.println "lake run audit GoFormal/FiveByFiveDraw.lean GoFormal.FiveByFive.draw [--plan|--status] [--workers N --jobs N --batch-units N --proof-store PATH --proof-storage retain|temporary --memory-gib N --disk-gib N --hours N --work-dir PATH]"
+    IO.println "lake run audit GoFormal/FiveByFiveDraw.lean GoFormal.FiveByFive.draw [--plan|--status] [--retained-proof MANIFEST] [--workers N --jobs N --batch-units N --proof-store PATH --proof-storage retain|temporary --memory-gib N --disk-gib N --hours N --work-dir PATH]"
     return 0
   let file :: theoremName :: _ := args | do
     IO.eprintln "Expected filename and theorem name. Use lake run audit --help."

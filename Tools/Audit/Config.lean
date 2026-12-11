@@ -34,6 +34,8 @@ structure Options where
   workers : Nat := 1
   /-- Shared, content-addressed proof artifacts. Data and checker identities bind reuse. -/
   proofStore : Option FilePath := none
+  /-- Recheck the final theorem using an explicit manifest of retained compiled proofs. -/
+  retainedProof : Option FilePath := none
   /-- Partial workers check one obligation class; only an unassigned run assembles the theorem. -/
   proofPhase : Option String := none
   proofSide : Option String := none
@@ -104,6 +106,7 @@ private partial def parseFlags (options : Options) : List String → IO Options
   | "--unit-ordinal" :: value :: rest => do
       parseFlags {options with unitOrdinals := options.unitOrdinals.push (← nonnegative value)} rest
   | "--proof-store" :: value :: rest => parseFlags {options with proofStore := some value} rest
+  | "--retained-proof" :: value :: rest => parseFlags {options with retainedProof := some value} rest
   | "--dataset-dir" :: value :: rest => parseFlags {options with datasetDir := some value} rest
   | "--input-catalog" :: value :: rest => parseFlags {options with inputCatalog := some value} rest
   | "--fetch-command" :: value :: rest => do
@@ -151,6 +154,7 @@ def parse (args : List String) : IO Options := do
   for (key, flag) in #[
     ("GO_FORMAL_AUDIT_JOBS", "--jobs"), ("GO_FORMAL_AUDIT_MEMORY_GIB", "--memory-gib"),
     ("GO_FORMAL_AUDIT_WORKERS", "--workers"), ("GO_FORMAL_AUDIT_PROOF_STORE", "--proof-store"),
+    ("GO_FORMAL_AUDIT_RETAINED_PROOF", "--retained-proof"),
     ("GO_FORMAL_AUDIT_DISK_GIB", "--disk-gib"), ("GO_FORMAL_AUDIT_HOURS", "--hours")] do
     if let some value ← IO.getEnv key then options ← parseFlags options [flag, value]
   options ← parseFlags options flags
