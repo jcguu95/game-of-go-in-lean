@@ -32,6 +32,7 @@ lean_lib GoFormal where
     .one `GoFormal.FastBoard,
     .one `GoFormal.FastSankoFrame,
     .one `GoFormal.FuegoMiaiConnection,
+    .one `GoFormal.FuegoMiaiPersistence,
     .one `GoFormal.FuegoSafeExtension,
     .one `GoFormal.FiveByFive,
     .one `GoFormal.FiveByFiveResult,
